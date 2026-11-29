@@ -6676,15 +6676,27 @@ function AliasManager({allPlayers={},teamLogos={}}){
    const chk=await cloudDb("name_alias?select=id&game=eq."+encodeURIComponent(sel.game)+"&pp_key=eq."+encodeURIComponent(pp.k));
    if(chk&&chk.length){setRows(rs=>(rs||[]).filter(x=>x.key!==sel.key));flash(true,pp.n+" ↔ "+bt.n+" · enregistré dans Supabase");}else flash(false,"Non confirmé par Supabase");
    setSel(null);setCand(null);}catch(e){flash(false,"Erreur Supabase : "+String(e.message||e).slice(0,80));}};
- const list=(rows||[]).filter(r=>!f||cutNorm(r.name).includes(cutNorm(f)));
+ // seulement les joueurs dont le match est À LA FOIS sur Betby et sur PrizePicks (pas les T4 qu'un seul site propose)
+ const [both,setBoth]=useState(null);const [gF,setGF]=useState("");const [hid,setHid]=useState(()=>new Set());const [showHid,setShowHid]=useState(false);
+ useEffect(()=>{(async()=>{const since=new Date(Date.now()-72*3600e3).toISOString().slice(0,19)+"Z";let bb=[],pp=[];
+  try{bb=await cloudDb("betby_props?select=game,match&limit=5000")||[];}catch(e){}try{pp=await cloudDb("cut_history?source=eq.pp&at=gte."+since+"&select=game,team,match&limit=5000")||[];}catch(e){}
+  const B={},P={};bb.forEach(b=>{const g=GNORM(b.game);(B[g]=B[g]||[]).push(...split(b.match).map(teamKey).filter(Boolean));});
+  pp.forEach(p=>{const g=GNORM(p.game);(P[g]=P[g]||[]).push(...[p.team,...split(p.match)].map(teamKey).filter(Boolean));});setBoth({B,P});
+  try{const r=await cloudDb("media_store?select=value&key=eq.aliashide");let v=r&&r[0]&&r[0].value;v=typeof v==="string"?JSON.parse(v):v;if(Array.isArray(v))setHid(new Set(v));}catch(e){}})();},[]);
+ const hide=async k=>{const n=new Set(hid);n.has(k)?n.delete(k):n.add(k);setHid(n);try{await cloudDb("media_store?on_conflict=key",{method:"POST",body:[{key:"aliashide",value:JSON.stringify([...n])}],prefer:"resolution=merge-duplicates,return=minimal"});}catch(e){}};
+ const onBoth=r=>{if(!both)return false;const g=GNORM(G2[r.game]||r.game);const other=r.side==="pp"?both.B[g]:both.P[g];const ks=split(r.info).map(teamKey).filter(Boolean);return !!other&&ks.length>0&&ks.some(k=>other.some(o=>o&&(o===k||o.includes(k)||k.includes(o))));};
+ const base=(rows||[]).filter(onBoth).filter(r=>!gF||GNORM(G2[r.game]||r.game)===gF);
+ const list=base.filter(r=>showHid?hid.has(r.key):!hid.has(r.key));const nHid=base.filter(r=>hid.has(r.key)).length;
  return(<div style={{padding:"12px 14px",borderBottom:"1px solid "+SV.line}}>
-  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}><span style={{fontSize:14,fontWeight:800,color:"#fff"}}>Pseudos à corriger</span><span style={{fontSize:12,color:"#8b93a7",fontWeight:700}}>{rows?rows.length:""}</span></div>
+  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}><span style={{fontSize:14,fontWeight:800,color:"#fff"}}>Pseudos à corriger</span><span style={{fontSize:12,color:"#8b93a7",fontWeight:700}}>{rows&&both?list.length:""}</span></div>
   {note&&<div role="status" style={{marginBottom:8,padding:"9px 12px",borderRadius:10,fontSize:12.5,fontWeight:700,background:note.ok?"rgba(34,197,94,.12)":"rgba(239,68,68,.12)",border:"1px solid "+(note.ok?"rgba(34,197,94,.4)":"rgba(239,68,68,.4)"),color:note.ok?"#86efac":"#fca5a5"}}>{note.ok?"✓ ":"⚠ "}{note.txt}</div>}
-  {!sel&&<><input value={f} onChange={e=>setF(e.target.value)} placeholder="Filtrer" style={{width:"100%",boxSizing:"border-box",height:36,borderRadius:9,border:"1px solid #1F2937",background:"#0B1220",color:"#fff",fontSize:13,padding:"0 10px",marginBottom:8}}/>
+  {!sel&&<><div style={{display:"flex",gap:6,marginBottom:8,alignItems:"center"}}>{["CS2","LoL","Dota2","Valorant"].map(g=><button key={g} onClick={()=>setGF(gF===g?"":g)} aria-pressed={gF===g} aria-label={g} style={{width:40,height:40,borderRadius:11,border:"1.5px solid "+(gF===g?"#8b5cf6":"#1F2937"),background:gF===g?"rgba(124,58,237,.22)":"#0B1220",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",opacity:gF&&gF!==g?.45:1,padding:0}}><GameLogo game={g} size={24}/></button>)}
+    <button onClick={()=>setShowHid(v=>!v)} style={{marginLeft:"auto",height:32,padding:"0 10px",borderRadius:9,border:"1px solid #1F2937",background:showHid?"rgba(255,255,255,.08)":"transparent",color:"#9ca3af",fontSize:12,fontWeight:700,cursor:"pointer"}}>{showHid?"← Retour":"Masqués ("+nHid+")"}</button></div>
+   {!both&&<div style={{fontSize:12,color:"#6b7280",padding:8}}>Chargement…</div>}
    <div style={{display:"grid",gap:4,maxHeight:380,overflowY:"auto"}}>{list.map(r=><button key={r.key} onClick={()=>pick(r)} style={{display:"flex",alignItems:"center",gap:10,textAlign:"left",padding:"8px 10px",borderRadius:10,border:"1px solid rgba(255,255,255,.06)",background:"#0B1220",color:"#e5e7eb",cursor:"pointer",fontFamily:"Inter,sans-serif"}}>
     <span style={{width:20,height:20,borderRadius:5,overflow:"hidden",flexShrink:0}}><GameLogo game={G2[r.game]||r.game} size={20}/></span>
     <span style={{flex:1,minWidth:0}}><span style={{display:"flex",alignItems:"center",gap:6}}><b style={{fontSize:13.5}}>{r.name}</b><span style={{fontSize:9.5,fontWeight:800,padding:"1px 5px",borderRadius:4,color:r.side==="pp"?"#c4b5fd":"#7dd3fc",background:r.side==="pp"?"rgba(167,139,250,.12)":"rgba(56,189,248,.12)"}}>{r.side==="pp"?"PP":"BETBY"}</span></span>
-     <span style={{display:"block",fontSize:11.5,color:"#8b93a7",marginTop:2}}><Teams m={r.info} game={r.game}/></span></span><span style={{color:"#6b7280"}}>›</span></button>)}
+     <span style={{display:"block",fontSize:11.5,color:"#8b93a7",marginTop:2}}><Teams m={r.info} game={r.game}/></span></span><span role="button" tabIndex={0} aria-label={showHid?"Réafficher":"Masquer"} onClick={e=>{e.stopPropagation();hide(r.key);}} style={{height:28,padding:"0 9px",borderRadius:8,border:"1px solid #374151",color:"#9ca3af",fontSize:11.5,fontWeight:700,display:"inline-flex",alignItems:"center"}}>{showHid?"Réafficher":"Masquer"}</span><span style={{color:"#6b7280"}}>›</span></button>)}
     {rows&&!list.length&&<div style={{fontSize:12,color:"#6b7280",padding:8}}>✓</div>}</div></>}
   {sel&&<div style={{borderRadius:12,border:"1px solid rgba(255,255,255,.1)",background:"rgba(255,255,255,.02)",padding:10}}>
    <div style={{display:"flex",alignItems:"center",gap:8}}><button onClick={()=>{setSel(null);setCand(null);}} aria-label="Retour" style={{width:30,height:30,borderRadius:8,border:"1px solid rgba(255,255,255,.1)",background:"transparent",color:"#cbd5e1",cursor:"pointer"}}>‹</button>
@@ -7099,7 +7111,7 @@ function potToBet(x){
   profit:x.profit!=null&&st!=="pending"?Number(x.profit):calcProfit(st,stake,odds),
   ppLine:x.pp_line!=null?Number(x.pp_line):null,ppMapType:x.pp_maps?("Map "+x.pp_maps):null,ppEdge:x.edge!=null?Number(x.edge):null,updatedAt:0});}
 function SimulationTab({allPlayers={},onStats}){
- const [per,setPer]=useState(()=>{try{return localStorage.getItem("v7_sim_per")||"30";}catch(e){return "30";}});
+ const [per,setPer]=useState(()=>{try{return localStorage.getItem("v8_sim_per")||"all";}catch(e){return "30";}});
  const [tab,setTab]=useState("apercu");const [rows,setRows]=useState(()=>_SIMC[per]||null);const [err,setErr]=useState(null);
  const [homeN,setHomeN]=useState(15);const [period,setPeriod]=useState(null);
  const load=useCallback((force)=>{
@@ -7110,7 +7122,7 @@ function SimulationTab({allPlayers={},onStats}){
    .then(r=>{const L=(Array.isArray(r)?r:[]).filter(x=>!/[+&/]/.test(String(x.player||""))).map(potToBet);_SIMC[per]=L;setRows(L);})
    .catch(e=>setErr(String(e.message||e)));
  },[per]);
- useEffect(()=>{load(false);try{localStorage.setItem("v7_sim_per",per);}catch(e){}},[per,load]);
+ useEffect(()=>{load(false);try{localStorage.setItem("v8_sim_per",per);}catch(e){}},[per,load]);
  useEffect(()=>{const t=setInterval(()=>{if(!document.hidden)load(true);},180000);return()=>clearInterval(t);},[load]);
  // filtres de Mes Paris (états locaux à la Simulation)
  const [fGames,setFGames]=useState([]),[fBKs,setFBKs]=useState([]),[fStatus,setFStatus]=useState("All"),[fOverUnder,setFOverUnder]=useState("All"),[fMinOdds,setFMinOdds]=useState(""),[fMaxOdds,setFMaxOdds]=useState("");
@@ -9954,7 +9966,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  .bet-row-tap:active{background:rgba(255,255,255,.02)!important;transition:background .1s;}
  button:active{opacity:.8;transition:opacity .1s;}
  input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px rgba(8,14,28,.9) inset!important;-webkit-text-fill-color:#E5E7EB!important;}
- body{background:#0B1220;margin:0;font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none;}#root{overflow-x:clip;max-width:100vw;}
+ body{background:#0B1220;margin:0;font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;}html{overflow-x:clip;overscroll-behavior-x:none;}body{max-width:100%;overflow-x:clip;}#root{overflow-x:clip;max-width:100vw;}
  .card{background:#111827;border:1px solid #1F2937;border-radius:14px;padding:14px;transition:border-color .2s ease;}
  .tag{display:inline-flex;align-items:center;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:600;}
  .ifield{width:100%;background:#111827;border:1px solid #1F2937;border-radius:10px;padding:11px 14px;color:#E5E7EB;font-size:14px;font-family:'Inter',sans-serif;outline:none;transition:border-color .2s ease,box-shadow .2s ease;}
