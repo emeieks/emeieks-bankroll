@@ -1519,7 +1519,6 @@ const profitColor=isPending?"#93c5fd":isWon?"#22C55E":"#EF4444";
  {GNORM(bet.game)==="Dota2"&&bet.role&&DOTA_POS(bet.role)&&<DotaPosIc r={DOTA_POS(bet.role)} s={14}/>}
  {bet.splits&&bet.splits.length>0&&<span style={{fontSize:8,color:"#7DD3FC",background:"rgba(56,189,248,.16)",border:"1px solid rgba(56,189,248,.5)",borderRadius:4,padding:"1px 5px",fontWeight:700,flexShrink:0}}>{1+bet.splits.length}</span>}
  {bet.isLive&&<span style={{fontSize:8,fontWeight:800,color:"#fb7185",background:"rgba(251,113,133,.12)",padding:"1px 5px",borderRadius:4,border:"1px solid rgba(251,113,133,.25)",letterSpacing:.3,flexShrink:0}}>LIVE</span>}
- {(bet.tags||[]).map(t=><span key={t.t} style={{fontSize:8,fontWeight:900,color:t.c,background:t.c+"1f",padding:"1px 5px",borderRadius:4,border:"1px solid "+t.c+"55",letterSpacing:.3,flexShrink:0}}>{t.t}</span>)}
  {bet._ot&&<span title="Map allée en prolongation" style={{fontSize:8,fontWeight:900,color:"#1a1205",background:"#f59e0b",padding:"1px 5px",borderRadius:4,letterSpacing:.3,flexShrink:0}}>OT</span>}
  {bet.isHeadshot&&<img src={HEADSHOT_LOGO_B64} alt="HS" style={{width:13,height:13,objectFit:"contain",flexShrink:0,filter:"brightness(0) invert(1)",opacity:.7,verticalAlign:"middle"}}/>}
  {descLine&&<><span style={{color:"#2e3d50",fontSize:10,lineHeight:1,flexShrink:0,margin:"0 1px"}}>-</span><span style={{fontSize:12,color:"#aab8ca",fontWeight:500,flexShrink:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{descLine}</span></>}
@@ -1527,11 +1526,12 @@ const profitColor=isPending?"#93c5fd":isWon?"#22C55E":"#EF4444";
  {/* L2 : Cote · BK · Mise · Ligue — plus visible */}
  <div className="br-l2" style={{display:"flex",alignItems:"center",gap:0,flexWrap:"nowrap",minWidth:0,overflow:"hidden",whiteSpace:"nowrap",lineHeight:1,height:16}}>
  <span className="br-m" style={{fontSize:12,fontWeight:700,color:"#b4c4d8",letterSpacing:"-.1px"}}>@{(+bet.odds||0).toFixed(2)}</span>
+ {bet.tags?(bet.tags.length>0&&<><span className="br-m" style={{color:"#7d8ea4",margin:"0 4px",fontSize:15,fontWeight:900,lineHeight:1}}>·</span>{bet.tags.map(t=><span key={t.t} style={{fontSize:9.5,fontWeight:900,color:t.c,background:t.c+"1f",padding:"1px 6px",borderRadius:4,border:"1px solid "+t.c+"55",letterSpacing:.3,flexShrink:0,marginRight:3}}>{t.t}</span>)}</>):<>
  {(bkLogo||bet.bookmaker)&&<span className="br-m" style={{color:"#7d8ea4",margin:"0 4px",fontSize:15,fontWeight:900,lineHeight:1}}>·</span>}
  {bkLogo
  ? (<img src={bkLogo} alt={bet.bookmaker} style={{width:15,height:15,borderRadius:3,objectFit:"cover",flexShrink:0}}/>)
  : bet.bookmaker ? (<span style={{fontSize:12,fontWeight:700,color:"#b4c4d8"}}>{bet.bookmaker}</span>) : null
- }
+ }</>}
  {(bet.splits||[]).map((sp,i)=>{
  const spLogo=BK_LOGOS[sp.bookmaker]||bkPhotos[sp.bookmaker]||null;
  if(!spLogo)return(<span key={i} style={{fontSize:12,fontWeight:700,color:"#b4c4d8",marginLeft:3}}>{sp.bookmaker}</span>);
