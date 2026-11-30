@@ -7181,23 +7181,36 @@ function SimOUStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;
  return <div>{G.map(x=>{const t=agg(x.L);return <div key={x.g} style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderRadius:16,padding:"12px 14px 4px",marginBottom:10}}>
   <div style={{display:"flex",alignItems:"center",gap:10,paddingBottom:8}}><GameLogo game={x.g} size={26}/><b style={{flex:1,fontSize:16,color:"#fff"}}>{x.g==="Dota2"?"Dota 2":x.g}</b><span style={{fontSize:12,color:"#9ca3af"}}>{t.n} paris</span><b style={{fontSize:16,color:t.p>=0?"#22C55E":"#EF4444"}}>{fmtM(t.p,U)}</b></div>
   <Row l="OVER" c="#22C55E" a={x.o}/><Row l="UNDER" c="#F87171" a={x.u}/><Row l="DUEL" c="#A78BFA" a={x.d}/></div>;})}</div>;}
-function SimTagStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;
+function simAgg(L){const st=L.filter(b=>b.status==="won"||b.status==="lost");const w=st.filter(b=>b.status==="won").length;const p=st.reduce((a,b)=>a+(Number(b.profit)||0),0);const m=st.reduce((a,b)=>a+(Number(b.stake)||0),0);return {n:L.length,st:st.length,w,l:st.length-w,p,roi:m?p/m*100:0,wr:st.length?w/st.length*100:0,pend:L.length-st.length};}
+const _ouOf=b=>b.overUnder==="over"?"over":b.overUnder==="under"?"under":"duel";
+function SimTagStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const [ou,setOu]=useState("all");const [open,setOpen]=useState(null);
+ const B=useMemo(()=>(bets||[]).filter(b=>ou==="all"||_ouOf(b)===ou),[bets,ou]);
  const groups=useMemo(()=>{const G=new Map();const add=(k,c,b)=>{const g=G.get(k)||{t:k,c,L:[]};g.L.push(b);G.set(k,g);};
-  (bets||[]).forEach(b=>{const T=b.tags||[];if(!T.length)add("SANS TAG","#9ca3af",b);T.forEach(t=>add(t.t,t.c,b));});
-  return [...G.values()].map(g=>{const st=g.L.filter(b=>b.status==="won"||b.status==="lost");const w=st.filter(b=>b.status==="won").length;const p=st.reduce((a,b)=>a+(Number(b.profit)||0),0);const m=st.reduce((a,b)=>a+(Number(b.stake)||0),0);
-   return {...g,n:g.L.length,st:st.length,w,l:st.length-w,p,roi:m?p/m*100:0,wr:st.length?w/st.length*100:0,pend:g.L.length-st.length};}).sort((a,b)=>b.p-a.p);},[bets]);
- if(!groups.length)return <div style={{padding:"30px 0",textAlign:"center",color:"#6b7280",fontSize:13}}>Aucun pari.</div>;
+  B.forEach(b=>{const T=b.tags||[];if(!T.length)add("SANS TAG","#9ca3af",b);T.forEach(t=>add(t.t,t.c,b));});
+  return [...G.values()].map(g=>({...g,...simAgg(g.L)})).sort((a,b)=>b.p-a.p);},[B]);
+ const chip=(k,l,c)=><button key={k} onClick={()=>setOu(k)} aria-pressed={ou===k} style={{flex:1,height:36,borderRadius:10,border:"1px solid "+(ou===k?c:"#1F2937"),background:ou===k?c+"22":"#0b1120",color:ou===k?"#fff":"#9ca3af",fontWeight:800,fontSize:13,cursor:"pointer"}}>{l}</button>;
+ const Line=({l,c,a,logo})=>a.n?<div style={{display:"grid",gridTemplateColumns:"78px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"9px 0",borderTop:"1px solid #1F2937"}}>
+  {logo?<span style={{display:"flex",alignItems:"center",gap:6}}><GameLogo game={logo} size={20}/><b style={{fontSize:12.5,color:"#e5e7eb"}}>{l}</b></span>:<span style={{fontSize:11,fontWeight:900,color:c,background:c+"1f",border:"1px solid "+c+"55",padding:"3px 0",borderRadius:6,textAlign:"center"}}>{l}</span>}
+  <span style={{fontSize:12.5,color:"#cbd5e1"}}><b style={{color:"#fff"}}>{a.w}-{a.l}</b> · {a.st?a.wr.toFixed(1)+"%":"–"} · ROI <b style={{color:a.roi>=0?"#22C55E":"#EF4444"}}>{a.st?(a.roi>=0?"+":"")+a.roi.toFixed(1)+"%":"–"}</b>{a.pend?<span style={{color:"#6b7280"}}> · {a.pend} en cours</span>:null}</span>
+  <b style={{fontSize:14.5,color:a.p>=0?"#22C55E":"#EF4444",fontVariantNumeric:"tabular-nums"}}>{fmtM(a.p,U)}</b></div>:null;
  return <div>
-  <div style={{fontSize:12,color:"#9ca3af",margin:"2px 2px 10px"}}>Un pari peut avoir plusieurs tags : il compte dans chacun. Compare surtout <b style={{color:"#38BDF8"}}>EN JEU</b> (live) et <b style={{color:"#9ca3af"}}>SANS TAG</b> (avant-match).</div>
-  {groups.map(g=><div key={g.t} style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderLeft:"3px solid "+g.c,borderRadius:14,padding:"12px 14px",marginBottom:8}}>
-   <div style={{display:"flex",alignItems:"center",gap:10}}>
-    <span style={{fontSize:11,fontWeight:900,color:g.c,background:g.c+"1f",border:"1px solid "+g.c+"55",padding:"2px 8px",borderRadius:5,letterSpacing:.3}}>{g.t}</span>
-    <span style={{flex:1,fontSize:12,color:"#9ca3af"}}>{g.n} paris{g.pend?" · "+g.pend+" en cours":""}</span>
-    <b style={{fontSize:17,color:g.p>=0?"#22C55E":"#EF4444",fontVariantNumeric:"tabular-nums"}}>{fmtM(g.p,U)}</b></div>
-   <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginTop:10}}>
-    {[["BILAN",g.w+"-"+g.l,"#f3f4f6"],["RÉUSSITE",g.st?g.wr.toFixed(1)+"%":"–",g.wr>=55?"#22C55E":"#f3f4f6"],["ROI",g.st?(g.roi>=0?"+":"")+g.roi.toFixed(1)+"%":"–",g.roi>=0?"#22C55E":"#EF4444"]].map(([l,v,c])=>
-     <div key={l} style={{background:"#0b1120",borderRadius:10,padding:"8px 10px"}}><div style={{fontSize:10,fontWeight:800,color:"#6b7489",letterSpacing:1}}>{l}</div><div style={{fontSize:15,fontWeight:900,color:c,marginTop:3,fontVariantNumeric:"tabular-nums"}}>{v}</div></div>)}
-   </div></div>)}
+  <div style={{display:"flex",gap:6,marginBottom:10}}>{chip("all","Tous","#8b5cf6")}{chip("over","Over","#22C55E")}{chip("under","Under","#F87171")}{chip("duel","Duel","#A78BFA")}</div>
+  {!groups.length&&<div style={{padding:"30px 0",textAlign:"center",color:"#6b7280",fontSize:13}}>Aucun pari.</div>}
+  {groups.map(g=>{const on=open===g.t;return <div key={g.t} style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderLeft:"3px solid "+g.c,borderRadius:14,marginBottom:8,overflow:"hidden"}}>
+   <button onClick={()=>setOpen(on?null:g.t)} aria-expanded={on} style={{width:"100%",background:"transparent",border:"none",padding:"12px 14px",cursor:"pointer",textAlign:"left",color:"inherit"}}>
+    <div style={{display:"flex",alignItems:"center",gap:10}}>
+     <span style={{fontSize:11,fontWeight:900,color:g.c,background:g.c+"1f",border:"1px solid "+g.c+"55",padding:"2px 8px",borderRadius:5}}>{g.t}</span>
+     <span style={{flex:1,fontSize:12,color:"#9ca3af"}}>{g.n} paris{g.pend?" · "+g.pend+" en cours":""}</span>
+     <b style={{fontSize:17,color:g.p>=0?"#22C55E":"#EF4444",fontVariantNumeric:"tabular-nums"}}>{fmtM(g.p,U)}</b><span style={{color:"#6b7280",fontSize:12}}>{on?"▴":"▾"}</span></div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginTop:10}}>
+     {[["BILAN",g.w+"-"+g.l,"#f3f4f6"],["RÉUSSITE",g.st?g.wr.toFixed(1)+"%":"–",g.wr>=55?"#22C55E":"#f3f4f6"],["ROI",g.st?(g.roi>=0?"+":"")+g.roi.toFixed(1)+"%":"–",g.roi>=0?"#22C55E":"#EF4444"]].map(([l,v,c])=>
+      <div key={l} style={{background:"#0b1120",borderRadius:10,padding:"8px 10px"}}><div style={{fontSize:10,fontWeight:800,color:"#6b7489",letterSpacing:1}}>{l}</div><div style={{fontSize:15,fontWeight:900,color:c,marginTop:3}}>{v}</div></div>)}</div></button>
+   {on&&<div style={{padding:"0 14px 8px"}}>
+    {ou==="all"&&<><div style={{fontSize:10.5,fontWeight:800,color:"#6b7489",letterSpacing:1,margin:"4px 0 2px"}}>OVER / UNDER</div>
+     <Line l="OVER" c="#22C55E" a={simAgg(g.L.filter(b=>_ouOf(b)==="over"))}/><Line l="UNDER" c="#F87171" a={simAgg(g.L.filter(b=>_ouOf(b)==="under"))}/><Line l="DUEL" c="#A78BFA" a={simAgg(g.L.filter(b=>_ouOf(b)==="duel"))}/></>}
+    <div style={{fontSize:10.5,fontWeight:800,color:"#6b7489",letterSpacing:1,margin:"10px 0 2px"}}>PAR JEU</div>
+    {["CS2","LoL","Dota2","Valorant"].map(x=><Line key={x} l={x==="Dota2"?"Dota":x} logo={x} a={simAgg(g.L.filter(b=>GNORM(b.game)===x))}/>)}
+   </div>}</div>;})}
  </div>;}
 function SimParis({bets,U,onOpen}){const [open,setOpen]=useState({});
  const months=useMemo(()=>{const M={};[...bets].sort((a,b)=>String(b.datetime||"").localeCompare(String(a.datetime||""))).forEach(b=>{const d=(()=>{const k=toDateKey(b.datetime);if(k&&/^\d{4}-\d{2}-\d{2}$/.test(k))return k;const y=b._x&&b._x.day;return y&&/^\d{4}-\d{2}-\d{2}/.test(y)?String(y).slice(0,10):localYMD(new Date());})();const m=d.slice(0,7);(M[m]=M[m]||{})[d]=(M[m][d]||[]);M[m][d].push(b);});return Object.entries(M);},[bets]);
