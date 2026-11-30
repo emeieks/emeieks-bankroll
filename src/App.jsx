@@ -7116,7 +7116,7 @@ function potToBet(x){
  return normalizeBet({id:"sim:"+x.key,simKey:x.key,player:x.player,game:SIM_G[x.game]||x.game,team:x.team,tournament:x.tournament,
   description:duel?("Plus de kills que "+(x.vs||"?")):((x.side==="over"?"Over ":"Under ")+x.line+(hs?" Headshots":" Kills")),
   overUnder:duel?"":(x.side==="over"?"over":"under"),odds,stake,bookmaker:"Betby",status:st,
-  datetime:x.start||x.at,mapTag:"Map "+x.map,isHeadshot:hs,isLive:x.mode==="live",isDuel:duel,isEv:!!x.is_ev,
+  datetime:[x.start,x.at,x.day&&x.day+"T12:00:00"].find(v=>v&&!isNaN(new Date(v).getTime()))||new Date().toISOString(),mapTag:"Map "+x.map,isHeadshot:hs,isLive:x.mode==="live",isDuel:duel,isEv:!!x.is_ev,
   profit:x.profit!=null&&st!=="pending"?Number(x.profit):calcProfit(st,stake,odds),
   ppLine:x.pp_line!=null?Number(x.pp_line):null,ppMapType:x.pp_maps?("Map "+x.pp_maps):null,ppEdge:x.edge!=null?Number(x.edge):null,updatedAt:0});}
 const SIM_TAGS_DEF={bot:{t:"BOT",c:"#a78bfa",on:true},bet:{t:"+BET",c:"#22C55E",on:true},live:{t:"EN JEU",c:"#38BDF8",on:true},draft:{t:"CHAMP",c:"#F59E0B",on:true},neu:{t:"NOUVEAU",c:"#F472B6",on:true}};
@@ -7170,8 +7170,37 @@ function SimBetSheet({b,all,onClose,U}){const x=b._x||{};const [A,B]=String(x.ma
    {others.length?<div className="stat-bloc">{others.map(o=><BetRow key={o.id} bet={o} unit={U}/>)}</div>:<div style={{fontSize:12.5,color:"#6b7280"}}>Aucun</div>}
    <button onClick={onClose} style={{width:"100%",height:46,marginTop:14,borderRadius:12,border:"1px solid #1F2937",background:"transparent",color:"#cbd5e1",fontWeight:800,fontSize:14,cursor:"pointer"}}>Fermer</button>
   </div></div>;}
+function SimOUStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;
+ const agg=L=>{const st=L.filter(b=>b.status==="won"||b.status==="lost");const w=st.filter(b=>b.status==="won").length;const p=st.reduce((a,b)=>a+(Number(b.profit)||0),0);const m=st.reduce((a,b)=>a+(Number(b.stake)||0),0);return {n:L.length,st:st.length,w,l:st.length-w,p,roi:m?p/m*100:0,wr:st.length?w/st.length*100:0};};
+ const G=["CS2","LoL","Dota2","Valorant"].map(g=>{const L=(bets||[]).filter(b=>GNORM(b.game)===g);return {g,L,o:agg(L.filter(b=>b.overUnder==="over")),u:agg(L.filter(b=>b.overUnder==="under")),d:agg(L.filter(b=>!b.overUnder))};}).filter(x=>x.L.length);
+ if(!G.length)return <div style={{padding:"30px 0",textAlign:"center",color:"#6b7280",fontSize:13}}>Aucun pari.</div>;
+ const Row=({l,c,a})=>a.n?<div style={{display:"grid",gridTemplateColumns:"74px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"10px 0",borderTop:"1px solid #1F2937"}}>
+  <span style={{fontSize:11,fontWeight:900,color:c,background:c+"1f",border:"1px solid "+c+"55",padding:"3px 0",borderRadius:6,textAlign:"center",letterSpacing:.3}}>{l}</span>
+  <span style={{fontSize:12.5,color:"#cbd5e1"}}><b style={{color:"#fff"}}>{a.w}-{a.l}</b> · {a.st?a.wr.toFixed(1)+"%":"–"} · ROI <b style={{color:a.roi>=0?"#22C55E":"#EF4444"}}>{a.st?(a.roi>=0?"+":"")+a.roi.toFixed(1)+"%":"–"}</b>{a.n-a.st?<span style={{color:"#6b7280"}}> · {a.n-a.st} en cours</span>:null}</span>
+  <b style={{fontSize:15,color:a.p>=0?"#22C55E":"#EF4444",fontVariantNumeric:"tabular-nums"}}>{fmtM(a.p,U)}</b></div>:null;
+ return <div>{G.map(x=>{const t=agg(x.L);return <div key={x.g} style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderRadius:16,padding:"12px 14px 4px",marginBottom:10}}>
+  <div style={{display:"flex",alignItems:"center",gap:10,paddingBottom:8}}><GameLogo game={x.g} size={26}/><b style={{flex:1,fontSize:16,color:"#fff"}}>{x.g==="Dota2"?"Dota 2":x.g}</b><span style={{fontSize:12,color:"#9ca3af"}}>{t.n} paris</span><b style={{fontSize:16,color:t.p>=0?"#22C55E":"#EF4444"}}>{fmtM(t.p,U)}</b></div>
+  <Row l="OVER" c="#22C55E" a={x.o}/><Row l="UNDER" c="#F87171" a={x.u}/><Row l="DUEL" c="#A78BFA" a={x.d}/></div>;})}</div>;}
+function SimTagStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;
+ const groups=useMemo(()=>{const G=new Map();const add=(k,c,b)=>{const g=G.get(k)||{t:k,c,L:[]};g.L.push(b);G.set(k,g);};
+  (bets||[]).forEach(b=>{const T=b.tags||[];if(!T.length)add("SANS TAG","#9ca3af",b);T.forEach(t=>add(t.t,t.c,b));});
+  return [...G.values()].map(g=>{const st=g.L.filter(b=>b.status==="won"||b.status==="lost");const w=st.filter(b=>b.status==="won").length;const p=st.reduce((a,b)=>a+(Number(b.profit)||0),0);const m=st.reduce((a,b)=>a+(Number(b.stake)||0),0);
+   return {...g,n:g.L.length,st:st.length,w,l:st.length-w,p,roi:m?p/m*100:0,wr:st.length?w/st.length*100:0,pend:g.L.length-st.length};}).sort((a,b)=>b.p-a.p);},[bets]);
+ if(!groups.length)return <div style={{padding:"30px 0",textAlign:"center",color:"#6b7280",fontSize:13}}>Aucun pari.</div>;
+ return <div>
+  <div style={{fontSize:12,color:"#9ca3af",margin:"2px 2px 10px"}}>Un pari peut avoir plusieurs tags : il compte dans chacun. Compare surtout <b style={{color:"#38BDF8"}}>EN JEU</b> (live) et <b style={{color:"#9ca3af"}}>SANS TAG</b> (avant-match).</div>
+  {groups.map(g=><div key={g.t} style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderLeft:"3px solid "+g.c,borderRadius:14,padding:"12px 14px",marginBottom:8}}>
+   <div style={{display:"flex",alignItems:"center",gap:10}}>
+    <span style={{fontSize:11,fontWeight:900,color:g.c,background:g.c+"1f",border:"1px solid "+g.c+"55",padding:"2px 8px",borderRadius:5,letterSpacing:.3}}>{g.t}</span>
+    <span style={{flex:1,fontSize:12,color:"#9ca3af"}}>{g.n} paris{g.pend?" · "+g.pend+" en cours":""}</span>
+    <b style={{fontSize:17,color:g.p>=0?"#22C55E":"#EF4444",fontVariantNumeric:"tabular-nums"}}>{fmtM(g.p,U)}</b></div>
+   <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginTop:10}}>
+    {[["BILAN",g.w+"-"+g.l,"#f3f4f6"],["RÉUSSITE",g.st?g.wr.toFixed(1)+"%":"–",g.wr>=55?"#22C55E":"#f3f4f6"],["ROI",g.st?(g.roi>=0?"+":"")+g.roi.toFixed(1)+"%":"–",g.roi>=0?"#22C55E":"#EF4444"]].map(([l,v,c])=>
+     <div key={l} style={{background:"#0b1120",borderRadius:10,padding:"8px 10px"}}><div style={{fontSize:10,fontWeight:800,color:"#6b7489",letterSpacing:1}}>{l}</div><div style={{fontSize:15,fontWeight:900,color:c,marginTop:3,fontVariantNumeric:"tabular-nums"}}>{v}</div></div>)}
+   </div></div>)}
+ </div>;}
 function SimParis({bets,U,onOpen}){const [open,setOpen]=useState({});
- const months=useMemo(()=>{const M={};[...bets].sort((a,b)=>String(b.datetime||"").localeCompare(String(a.datetime||""))).forEach(b=>{const d=toDateKey(b.datetime)||"?";const m=d.slice(0,7);(M[m]=M[m]||{})[d]=(M[m][d]||[]);M[m][d].push(b);});return Object.entries(M);},[bets]);
+ const months=useMemo(()=>{const M={};[...bets].sort((a,b)=>String(b.datetime||"").localeCompare(String(a.datetime||""))).forEach(b=>{const d=(()=>{const k=toDateKey(b.datetime);if(k&&/^\d{4}-\d{2}-\d{2}$/.test(k))return k;const y=b._x&&b._x.day;return y&&/^\d{4}-\d{2}-\d{2}/.test(y)?String(y).slice(0,10):localYMD(new Date());})();const m=d.slice(0,7);(M[m]=M[m]||{})[d]=(M[m][d]||[]);M[m][d].push(b);});return Object.entries(M);},[bets]);
  const tot=L=>{const s=L.filter(b=>b.status==="won"||b.status==="lost");const w=s.filter(b=>b.status==="won").length;return {p:s.reduce((a,b)=>a+(Number(b.profit)||0),0),w,l:s.length-w,n:L.length};};
  if(!bets.length)return <div style={{padding:"30px 0",textAlign:"center",color:"#6b7280",fontSize:13}}>Aucun pari Simulation.</div>;
  return <div>{months.map(([m,days],mi)=>{const all=Object.values(days).flat();const t=tot(all);const isO=open[m]??mi===0;const [y,mo]=m.split("-").map(Number);
@@ -11837,7 +11866,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
 
  {/* TAB BAR : APERÇU / JEUX / JOUEURS / TOURNOIS / PLUS */}
  <div className="st-tabs" style={{display:"flex",gap:18,marginBottom:16,borderBottom:"1px solid rgba(255,255,255,.07)",overflowX:"auto",WebkitOverflowScrolling:"touch",scrollbarWidth:"none",WebkitMaskImage:"linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent)",maskImage:"linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent)",paddingRight:24}}>
- {[{k:"apercu",l:"Aperçu"},{k:"jeux",l:"Jeux"},{k:"clubs",l:"Clubs"},{k:"tournois",l:"Tournois"},{k:"cote_bk",l:"Bookmakers"},{k:"sim",l:"Simulation"},{k:"plus",l:"Plus"}].filter(t=>!(simMode&&t.k==="sim")).map(t=>{
+ {[{k:"apercu",l:"Aperçu"},{k:"jeux",l:"Jeux"},{k:"clubs",l:"Clubs"},{k:"tournois",l:"Tournois"},{k:"cote_bk",l:"Bookmakers"},{k:"tags",l:"Tags"},{k:"ou",l:"Over/Under"},{k:"sim",l:"Simulation"},{k:"plus",l:"Plus"}].filter(t=>simMode?(t.k!=="sim"&&t.k!=="cote_bk"):(t.k!=="tags"&&t.k!=="ou")).map(t=>{
  const on=statsTab===t.k;
  return(
  <button key={t.k} aria-selected={on} onClick={()=>setStatsTab(t.k)}
@@ -12820,7 +12849,9 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
 
  {/* Over / Under */}
   {statsTab==="champs"&&<ChampStats allPlayers={allPlayers} bets={settledFiltered}/>}
- {statsTab==="cote_bk"&&(
+ {statsTab==="tags"&&simMode&&<SimTagStats bets={betsForDisplay}/>}
+ {statsTab==="ou"&&simMode&&<SimOUStats bets={betsForDisplay}/>}
+ {statsTab==="cote_bk"&&!simMode&&(
   <div style={{display:"flex",flexDirection:"column",gap:12}}>
   <div style={{background:"rgba(10,12,28,.99)",border:"1px solid rgba(255,255,255,.07)",borderRadius:16,overflow:"hidden"}}>
    <div style={{padding:"13px 16px",borderBottom:"1px solid rgba(255,255,255,.06)",display:"flex",alignItems:"center",gap:8}}>
