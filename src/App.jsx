@@ -363,7 +363,7 @@ const GameLogo=memo(function GameLogo({game,size=18}){
 });
 
 // Bankroll Chart 
-function BankrollChart({points,h=150,unit="$"}){
+function BankrollChart({points,h=150,unit:unit0}){const unit=unit0||(CUR==="€"?"€":"$");
  if(!points||points.length<2)return(
  <div style={{height:h,display:"flex",alignItems:"center",justifyContent:"center",color:"#6B7280",fontSize:13}}>Pas assez de données</div>
  );
@@ -397,7 +397,7 @@ function BankrollChart({points,h=150,unit="$"}){
  const currentX=px(points.length-1);
  const currentY=py(currentVal);
  const distFromATH=athVal-currentVal;
- const isAtATH=distFromATH<(unit==="$"?0.5:0.05);
+ const isAtATH=distFromATH<(unit==="$"||unit==="€"?0.5:0.05);
  return(
  <svg width="100%" viewBox={"0 0 "+W+" "+H} preserveAspectRatio="none" style={{overflow:"visible"}}>
  <defs>
@@ -448,10 +448,10 @@ function BankrollChart({points,h=150,unit="$"}){
  <circle cx={currentX} cy={currentY} r="6" fill={color} opacity="0.22" filter={"url(#"+glowId+"pt)"}/>
  <circle cx={currentX} cy={currentY} r="4" fill={color}/>
  <circle cx={currentX} cy={currentY} r="1.8" fill="#fff" opacity="0.95"/>
- {distFromATH>(unit==="$"?1:0.1)&&(()=>{const gap=currentY-athY;const ly=gap<24?Math.min(H-pad.b-2,currentY+18):Math.max(athY+14,(currentY+athY)/2+4);return(
+ {distFromATH>((unit==="$"||unit==="€")?1:0.1)&&(()=>{const gap=currentY-athY;const ly=gap<24?Math.min(H-pad.b-2,currentY+18):Math.max(athY+14,(currentY+athY)/2+4);return(
  <g>
  {gap>=12&&<line x1={currentX} y1={currentY-7} x2={currentX} y2={athY+4} stroke="rgba(255,255,255,.12)" strokeWidth="1" strokeDasharray="2,3"/>}
- <text x={currentX-6} y={ly} textAnchor="end" fontSize="10.5" fill="rgba(255,255,255,.7)" fontWeight="700">{"−"+(unit==="$"?Math.round(distFromATH).toLocaleString("fr-CA"):distFromATH.toFixed(distFromATH<10?2:1))+unit}</text>
+ <text x={currentX-6} y={ly} textAnchor="end" fontSize="10.5" fill="rgba(255,255,255,.7)" fontWeight="700">{"−"+((unit==="$"||unit==="€")?Math.round(distFromATH).toLocaleString("fr-CA"):distFromATH.toFixed(distFromATH<10?2:1))+unit}</text>
  </g>);})()}
  </svg>
  );
@@ -496,7 +496,7 @@ function CandleChart({points,h=155,tf="day"}){
  {yTicks.filter(v=>py(v)>pad.t&&py(v)<pad.t+cy).map((v,i)=>(
  <g key={i}>
  <line x1={pad.l} y1={py(v)} x2={W-pad.r} y2={py(v)} stroke={v===0?"rgba(255,255,255,.12)":"rgba(255,255,255,.05)"} strokeWidth={v===0?"1":"0.7"} strokeDasharray={v===0?"none":"3,6"}/>
- <text x={pad.l-3} y={py(v)+3.5} textAnchor="end" fontSize="11" fill={v===0?"rgba(255,255,255,.6)":v>0?"rgba(134,239,172,.85)":"rgba(252,165,165,.85)"} fontWeight="700">{v>0?"+":""}{v.toFixed(0)}$</text>
+ <text x={pad.l-3} y={py(v)+3.5} textAnchor="end" fontSize="11" fill={v===0?"rgba(255,255,255,.6)":v>0?"rgba(134,239,172,.85)":"rgba(252,165,165,.85)"} fontWeight="700">{v>0?"+":""}{v.toFixed(0)}{CURS()}</text>
  </g>
  ))}
  {/* Candles */}
@@ -624,7 +624,7 @@ function LinesBlock({game,bets=[],allPlayers={},onPlayer}){
   const av=n=>{const P=allPlayers[n];const src=getAvatarSrc(P);return <span style={{width:20,height:20,borderRadius:10,overflow:"hidden",background:"#1f2937",flexShrink:0,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:10,color:"#9ca3af"}}>{src?<img src={src} alt="" style={{width:"100%",height:"100%",objectFit:"cover",objectPosition:"top"}}/>:(n||"?")[0].toUpperCase()}</span>;};
   return <div style={{padding:"4px 14px 16px",background:"rgba(124,58,237,.05)",borderTop:"1px solid rgba(167,139,250,.2)"}}>
    <div style={{display:"flex",gap:6,marginTop:10}}><Chip l="BILAN" v={a.won+"-"+a.l}/><Chip l="WR" v={Math.round(a.wr)+"%"} c={a.wr>=55?"#22C55E":a.wr<45?"#EF4444":null}/><Chip l="ROI" v={pct(a.roi)} c={col(a.roi)}/><Chip l="PROFIT" v={fmtM(a.profit)} c={col(a.profit)}/></div>
-   <div style={{display:"flex",gap:6,marginTop:6}}><Chip l="COTE MOY." v={a.avgOdds.toFixed(2)}/><Chip l="MISÉ" v={Math.round(a.staked).toLocaleString("fr-CA")+" $"}/><Chip l="MISE MOY." v={Math.round(a.staked/(a.n||1))+" $"}/></div>
+   <div style={{display:"flex",gap:6,marginTop:6}}><Chip l="COTE MOY." v={a.avgOdds.toFixed(2)}/><Chip l="MISÉ" v={Math.round(a.staked).toLocaleString("fr-CA")+" "+CUR}/><Chip l="MISE MOY." v={Math.round(a.staked/(a.n||1))+" "+CUR}/></div>
    {ou.length>0&&<><Sub t="OVER / UNDER"/><Mini rows={ou.map(([k2,q])=>[k2,q,<span style={{color:k2==="Over"?"#22C55E":"#60A5FA",fontWeight:900}}>{k2==="Over"?"↑":"↓"}</span>])}/></>}
    {cuts.length>0&&<><Sub t="CUTS PRIZEPICKS (ÉCART PP − LIGNE)"/><Mini rows={cuts.map(([k2,q])=>[k2,q])}/></>}
    {ppl.length>0&&<><Sub t="LIGNES PRIZEPICKS JOUÉES"/><Mini rows={ppl.map(([k2,q])=>[k2,q])}/></>}
@@ -646,7 +646,10 @@ function LinesBlock({game,bets=[],allPlayers={},onPlayer}){
  </>;
 }
 
-function fmtM(n){n=Math.round(Number(n)||0);return (n>=0?"+":"\u2212")+String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0")+"$";}
+const CURS=()=>CUR==="€"?"\u00a0€":"$";
+let CUR=(()=>{try{return localStorage.getItem("v8_cur")||"$";}catch(e){return "$";}})();
+const setCur=c=>{CUR=c;try{localStorage.setItem("v8_cur",c);}catch(e){}};
+function fmtM(n,u){n=Math.round(Number(n)||0);const U=u||CUR;return (n>=0?"+":"\u2212")+String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0")+(U==="U"?" U":U==="€"?"\u00a0€":"$");}
 
 function getAvatarSrc(player) {
  if ((player&&player.photo_url)) return player.photo_url;
@@ -1470,7 +1473,7 @@ function taxQcBreakdown(usd){
  return {cad,impot,fed,qc,rrq,rqap,marge,total,rate:cad?total/cad*100:0};
 }
 
-const BetRow=memo(function BetRow({bet,onStatus,onDelete,onDuplicate,onEdit,onSplit,bkPhotos=EMPTY_OBJ,onSave,allTourneys=EMPTY_ARR,savedTourneys=EMPTY_OBJ}){
+const BetRow=memo(function BetRow({bet,unit,onOpen,onStatus,onDelete,onDuplicate,onEdit,onSplit,bkPhotos=EMPTY_OBJ,onSave,allTourneys=EMPTY_ARR,savedTourneys=EMPTY_OBJ}){
  const [draftDate,setDraftDate]=useState("");
  const dateInputRef=useRef(null);
  const [open,setOpen]=useState(false);
@@ -1481,7 +1484,8 @@ const BetRow=memo(function BetRow({bet,onStatus,onDelete,onDuplicate,onEdit,onSp
  const isLost=bet.status==="lost";
 const profitColor=isPending?"#93c5fd":isWon?"#22C55E":"#EF4444";
  const potWin=isPending?(()=>{const st=+bet.stake||0,od=+bet.odds||0;const sp=bet.splits||[];if(!sp.length)return st*(od-1);const sst=sp.reduce((t,x)=>t+(+x.stake||0),0);return Math.max(0,st-sst)*(od-1)+sp.reduce((t,x)=>t+(+x.stake||0)*((+x.odds||od)-1),0);})():0;
- const profitTxt=isPending?"+"+potWin.toFixed(2)+"$":((bet.profit||0)>=0?"+":"−")+Math.abs(bet.profit||0).toFixed(2)+"$";
+ const U=unit||CUR,US=U==="U"?" U":U==="€"?"\u00a0€":"$";
+ const profitTxt=isPending?"+"+potWin.toFixed(2)+US:((bet.profit||0)>=0?"+":"−")+Math.abs(bet.profit||0).toFixed(2)+US;
  const borderCol=isPending?"rgba(255,255,255,0.06)":isWon?"rgba(34,197,94,0.35)":"rgba(239,68,68,0.35)";
  const bkLogo=BK_LOGOS[bet.bookmaker]||bkPhotos[bet.bookmaker]||null;
  // Fix double Over/Under : bet.description contient déjà "Over X Kills" — on affiche seulement description
@@ -1492,7 +1496,7 @@ const profitColor=isPending?"#93c5fd":isWon?"#22C55E":"#EF4444";
  ?"0 0 10px rgba(34,197,94,.18)":"0 0 8px rgba(239,68,68,.14)");
  return(
  <div style={{borderBottom:"1px solid rgba(255,255,255,.1)",WebkitTapHighlightColor:"transparent",contain:"layout style",contentVisibility:open?"visible":"auto",containIntrinsicSize:"auto 72px",borderLeft:"2.5px solid "+(isPending?"#60a5fa":isWon?"#22C55E":"#f43f5e"),background:"transparent",position:"relative",transition:"all .15s"}}>
- <div onClick={()=>setOpen(v=>!v)} style={{padding:"11px 13px 11px 12px",cursor:"pointer",userSelect:"none",WebkitUserSelect:"none"}}>
+ <div onClick={()=>{if(onOpen){onOpen(bet);return;}setOpen(v=>!v);}} style={{padding:"11px 13px 11px 12px",cursor:"pointer",userSelect:"none",WebkitUserSelect:"none"}}>
  <div style={{display:"flex",alignItems:"center",gap:9}}>
 
  {/* Photo du joueur + logo du jeu */}
@@ -1515,6 +1519,7 @@ const profitColor=isPending?"#93c5fd":isWon?"#22C55E":"#EF4444";
  {GNORM(bet.game)==="Dota2"&&bet.role&&DOTA_POS(bet.role)&&<DotaPosIc r={DOTA_POS(bet.role)} s={14}/>}
  {bet.splits&&bet.splits.length>0&&<span style={{fontSize:8,color:"#7DD3FC",background:"rgba(56,189,248,.16)",border:"1px solid rgba(56,189,248,.5)",borderRadius:4,padding:"1px 5px",fontWeight:700,flexShrink:0}}>{1+bet.splits.length}</span>}
  {bet.isLive&&<span style={{fontSize:8,fontWeight:800,color:"#fb7185",background:"rgba(251,113,133,.12)",padding:"1px 5px",borderRadius:4,border:"1px solid rgba(251,113,133,.25)",letterSpacing:.3,flexShrink:0}}>LIVE</span>}
+ {(bet.tags||[]).map(t=><span key={t.t} style={{fontSize:8,fontWeight:900,color:t.c,background:t.c+"1f",padding:"1px 5px",borderRadius:4,border:"1px solid "+t.c+"55",letterSpacing:.3,flexShrink:0}}>{t.t}</span>)}
  {bet._ot&&<span title="Map allée en prolongation" style={{fontSize:8,fontWeight:900,color:"#1a1205",background:"#f59e0b",padding:"1px 5px",borderRadius:4,letterSpacing:.3,flexShrink:0}}>OT</span>}
  {bet.isHeadshot&&<img src={HEADSHOT_LOGO_B64} alt="HS" style={{width:13,height:13,objectFit:"contain",flexShrink:0,filter:"brightness(0) invert(1)",opacity:.7,verticalAlign:"middle"}}/>}
  {descLine&&<><span style={{color:"#2e3d50",fontSize:10,lineHeight:1,flexShrink:0,margin:"0 1px"}}>-</span><span style={{fontSize:12,color:"#aab8ca",fontWeight:500,flexShrink:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{descLine}</span></>}
@@ -1532,7 +1537,7 @@ const profitColor=isPending?"#93c5fd":isWon?"#22C55E":"#EF4444";
  if(!spLogo)return(<span key={i} style={{fontSize:12,fontWeight:700,color:"#b4c4d8",marginLeft:3}}>{sp.bookmaker}</span>);
  return(<img key={i} src={spLogo} alt={sp.bookmaker} style={{width:13,height:13,borderRadius:3,objectFit:"cover",flexShrink:0,marginLeft:3}}/>);
  })}
- {bet.stake&&<span className="br-m"><span style={{color:"#7d8ea4",margin:"0 4px",fontSize:15,fontWeight:900,lineHeight:1}}>·</span><span style={{fontSize:12,fontWeight:700,color:"#b4c4d8"}}>{bet.stake}$</span></span>}
+ {bet.stake&&<span className="br-m"><span style={{color:"#7d8ea4",margin:"0 4px",fontSize:15,fontWeight:900,lineHeight:1}}>·</span><span style={{fontSize:12,fontWeight:700,color:"#b4c4d8"}}>{bet.stake}{US}</span></span>}
  {hasPP&&<><span style={{color:"#7d8ea4",margin:"0 4px",fontSize:15,fontWeight:900,lineHeight:1}}>·</span><img src={_B64_PP_LOGO_B64} alt="PP" style={{width:12,height:12,borderRadius:2,objectFit:"cover",flexShrink:0,verticalAlign:"middle"}}/><span style={{fontSize:12,fontWeight:700,color:bet.ppEdge>=0?"rgba(167,139,250,.85)":"#EF4444",marginLeft:3}}>{bet.ppEdge>0?"+":""}{bet.ppEdge}</span></>}
  {/* Tournament/League — affichage custom + select invisible */}
  {(()=>{
@@ -1597,7 +1602,7 @@ const profitColor=isPending?"#93c5fd":isWon?"#22C55E":"#EF4444";
 
  <div className="br-cols">
  {(()=>{const st=+bet.stake||0,od=+bet.odds||0,pf=+bet.profit||0;const ret=isPending?st*od:isWon?st+pf:bet.status==="void"?st:0;
-  return [["Cote",od.toFixed(2),"#E5E7EB"],["Mise",st.toFixed(2)+"$","#E5E7EB"],[isPending?"Gain pot.":"Retour",ret.toFixed(2)+"$",isPending?"#E5E7EB":isWon?"#22C55E":isLost?"#EF4444":"#E5E7EB"],["Bénéfice",isPending?"—":(pf>=0?"+":"")+pf.toFixed(2)+"$",isPending?"#6B7280":profitColor]].map(([l,v,c])=>(
+  return [["Cote",od.toFixed(2),"#E5E7EB"],["Mise",st.toFixed(2)+CURS(),"#E5E7EB"],[isPending?"Gain pot.":"Retour",ret.toFixed(2)+CURS(),isPending?"#E5E7EB":isWon?"#22C55E":isLost?"#EF4444":"#E5E7EB"],["Bénéfice",isPending?"—":(pf>=0?"+":"")+pf.toFixed(2)+CURS(),isPending?"#6B7280":profitColor]].map(([l,v,c])=>(
   <div key={l}><div style={{fontSize:15,fontWeight:700,color:c,whiteSpace:"nowrap"}}>{v}</div><div style={{fontSize:11.5,color:"#9CA3AF",marginTop:2}}>{l}</div></div>));})()}
  </div>
  <span className="br-strip" style={{background:isWon?"rgba(34,197,94,.12)":isLost?"rgba(239,68,68,.12)":"rgba(255,255,255,.05)",color:isWon?"#22C55E":isLost?"#EF4444":"#9CA3AF"}}>{isWon?"Gagné":isLost?"Perdu":isPending?"En cours":"Void"}</span>
@@ -1698,7 +1703,7 @@ const profitColor=isPending?"#93c5fd":isWon?"#22C55E":"#EF4444";
  ))}
  <div style={{borderTop:"1px solid rgba(255,255,255,.05)",paddingTop:4,marginTop:2,display:"flex",justifyContent:"space-between",fontSize:11}}>
  <span style={{color:"#4a5a6e"}}>Total</span>
- <span style={{color:"#c8d4e8",fontWeight:700}}>{bet.stake}$</span>
+ <span style={{color:"#c8d4e8",fontWeight:700}}>{bet.stake}{CURS()}</span>
  </div>
  </div>
  </div>
@@ -1764,7 +1769,7 @@ const DaysTab=memo(function DaysTab({settledFiltered}){
  const list=settledFiltered.filter(b=>(b.status==="won"||b.status==="lost")&&b.datetime);
  const dayOf=b=>{const d=new Date(b.datetime);return isNaN(d)?-1:(d.getDay()+6)%7;};
  const ag=arr=>{const n=arr.length,w=arr.filter(x=>x.status==="won").length,st=arr.reduce((t,x)=>t+(x.stake||0),0),pr=arr.reduce((t,x)=>t+(x.profit||0),0);return{n,w,l:n-w,roi:st?pr/st*100:0,pr};};
- const M=n=>{n=Math.round(n||0);return(n>=0?"+":"−")+String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+"$";};
+ const M=n=>{n=Math.round(n||0);return(n>=0?"+":"−")+String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+CURS();};
  const rows=D.map((nm,i)=>({nm,i,arr:list.filter(b=>dayOf(b)===i)})).map(r=>({...r,...ag(r.arr)}));
  const maxAbs=Math.max(1,...rows.map(r=>Math.abs(r.pr)));
  const pc=v=>v>=0?"#22C55E":"#EF4444";
@@ -1802,7 +1807,7 @@ const CoteTab=memo(function CoteTab({settledFiltered}){
  const MIN=20;const solid=rows.filter(r=>r.n>=MIN);
  const best=solid.length?solid.reduce((a,b)=>b.roi>a.roi?b:a):null,worst=solid.length?solid.reduce((a,b)=>b.roi<a.roi?b:a):null;
  const maxAbs=Math.max(1,...rows.map(r=>Math.abs(r.roi)));
- const M=n=>{n=Math.round(n||0);return(n>=0?"+":"−")+String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+"$";};
+ const M=n=>{n=Math.round(n||0);return(n>=0?"+":"−")+String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+CURS();};
  const chip=(on,l,f)=><button key={l} onClick={f} style={{flex:1,padding:"8px 4px",borderRadius:9,border:"none",background:on?"linear-gradient(135deg,#7c3aed,#a855f7)":"transparent",color:on?"#fff":"#7c8599",fontSize:12.5,fontWeight:800,cursor:"pointer",fontFamily:"Inter,sans-serif",whiteSpace:"nowrap"}}>{l}</button>;
  const games=["CS2","LoL","Dota2","Valorant"].filter(g=>settledFiltered.some(b=>b.game===g));
  return(<div style={{background:"#111827",border:"1px solid #1F2937",borderRadius:18,padding:14,fontVariantNumeric:"tabular-nums"}}>
@@ -3120,7 +3125,7 @@ const BookmarkersSection=memo(function BookmarkersSection({bookmakers,setBookmak
   return <div style={{padding:"4px 12px 14px",background:"rgba(96,165,250,.04)",borderTop:"1px solid rgba(96,165,250,.18)"}}>
    <Lbl t="STATS"/>
    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6}}>
-    {[["PARIS",S.n,S.w+"-"+S.l],["PROFIT",fmtM(S.pr),"ROI "+(S.roi>=0?"+":"")+S.roi.toFixed(1)+"%",pc(S.pr)],["RÉUSSITE",Math.round(S.wr)+"%","cote @"+S.od.toFixed(2)],["MISÉ",Math.round(S.st).toLocaleString("fr-CA")+" $",null],["30 JOURS",fmtM(S.p30),S.n30+" paris",pc(S.p30)],["EN COURS",S.pend,S.pend?Math.round(S.pendSt)+" $ misés":null]].map(([l,v,sub,col])=><div key={l} style={{background:"#0b1120",border:"1px solid rgba(255,255,255,.06)",borderRadius:11,padding:"8px 6px",textAlign:"center",minHeight:58}}><div style={{fontSize:9.5,fontWeight:800,color:"#8b93a7"}}>{l}</div><div style={{fontSize:15,fontWeight:900,color:col||"#eef1f7"}}>{v}</div><div style={{fontSize:10.5,color:"#6b7280",minHeight:12}}>{sub||" "}</div></div>)}
+    {[["PARIS",S.n,S.w+"-"+S.l],["PROFIT",fmtM(S.pr),"ROI "+(S.roi>=0?"+":"")+S.roi.toFixed(1)+"%",pc(S.pr)],["RÉUSSITE",Math.round(S.wr)+"%","cote @"+S.od.toFixed(2)],["MISÉ",Math.round(S.st).toLocaleString("fr-CA")+" "+CUR,null],["30 JOURS",fmtM(S.p30),S.n30+" paris",pc(S.p30)],["EN COURS",S.pend,S.pend?Math.round(S.pendSt)+" $ misés":null]].map(([l,v,sub,col])=><div key={l} style={{background:"#0b1120",border:"1px solid rgba(255,255,255,.06)",borderRadius:11,padding:"8px 6px",textAlign:"center",minHeight:58}}><div style={{fontSize:9.5,fontWeight:800,color:"#8b93a7"}}>{l}</div><div style={{fontSize:15,fontWeight:900,color:col||"#eef1f7"}}>{v}</div><div style={{fontSize:10.5,color:"#6b7280",minHeight:12}}>{sub||" "}</div></div>)}
    </div>
    {S.last&&<div style={{fontSize:11.5,color:"#6b7280",marginTop:6}}>Dernier pari : {new Date(S.last).toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"numeric"})}</div>}
    <button onClick={()=>{try{window.dispatchEvent(new CustomEvent("emeieks-explore",{detail:{filterType:"bk",filterValue:bk}}));}catch(e){}}} style={{width:"100%",marginTop:10,height:40,borderRadius:10,border:"1px solid rgba(96,165,250,.35)",background:"rgba(96,165,250,.1)",color:"#93c5fd",fontWeight:800,fontSize:13,cursor:"pointer"}}>Voir toutes les stats →</button>
@@ -4120,7 +4125,7 @@ const MesParisView=memo(function MesParisView({
   <div style={{fontSize:13,color:"#93a4c3",marginTop:3}}>{total} paris · {won}-{allBets.filter(b=>b.status==="lost").length} · {wr.toFixed(0)} %</div>
  </div>
  <div style={{textAlign:"right"}}>
-  <div style={{fontSize:19,fontWeight:700,fontFamily:"'Space Grotesk',Inter,sans-serif",color:profit>=0?"#22C55E":"#EF4444",whiteSpace:"nowrap"}}>{(profit>=0?"+":"−")+Math.abs(profit).toFixed(2).replace(".",",")} $</div>
+  <div style={{fontSize:19,fontWeight:700,fontFamily:"'Space Grotesk',Inter,sans-serif",color:profit>=0?"#22C55E":"#EF4444",whiteSpace:"nowrap"}}>{(profit>=0?"+":"−")+Math.abs(profit).toFixed(2).replace(".",",")} {CUR}</div>
   <div style={{fontSize:12,color:roi>=0?"#22C55E":"#EF4444"}}>ROI {roi>=0?"+":"−"}{Math.abs(roi).toFixed(2).replace(".",",")} %</div>
  </div>
  <span style={{color:"#6b7280",display:"inline-block",transition:"transform .2s",transform:isCollapsed(mk)?"none":"rotate(180deg)"}}><Ic n="down" s={12}/></span>
@@ -4482,7 +4487,7 @@ function Explorer({bets,allPlayers,initial=[],title,onClose,teamLogos={},bkPhoto
     const mapRows=Object.entries(mg).sort((a,b)=>b[1].length-a[1].length).map(([n,a])=>{const km=a.map(x=>KM[x.match_key+"|"+x.map_no]).filter(Boolean);const ot=a.filter(x=>x.ot).length;const wn=ctxF.k==="club"?a.filter(x=>{const w=teamKey(x.winner),b=teamKey(ctxV);return w&&(w===b||w.includes(b)||b.includes(w));}).length:null;
      const rd=a.filter(x=>x.rounds);return {c:[<b>{n}</b>,a.length,<b>{km.length?(km.reduce((t,v)=>t+v,0)/km.length).toFixed(1).replace(".",","):"–"}</b>,rd.length?(rd.reduce((t,x)=>t+Number(x.rounds),0)/rd.length).toFixed(1).replace(".",","):"–",...(ctxF.k==="club"?[<span style={{color:wn/a.length>=.55?C.gr:wn/a.length<.45?C.rd:"#E5E7EB"}}>{pct(wn/a.length*100)}</span>]:[]),<span style={{color:ot?C.yl:C.mu}}>{pct(ot/a.length*100)} <span style={{color:"#6B7280"}}>({ot})</span></span>]};});
     const nM=new Set(mpsF.map(x=>x.match_key)).size,nOT=mpsF.filter(x=>x.ot).length;
-    const kp=[["Paris",String(tot.n),tot.w+"-"+tot.l],["WR",pct(tot.wr),tot.avgOdds?"cote @"+tot.avgOdds.toFixed(2):null,tot.wr>=55?C.gr:tot.wr<45?C.rd:null],["Profit",m$(tot.pr),"ROI "+(tot.roi>0?"+":"")+(tot.roi||0).toFixed(1)+" %",pc(tot.pr)],...(ctxF.k==="bk"?[["Misé",Math.round(tot.st)+" $"],["Cote moy.","@"+tot.avgOdds.toFixed(2)],["ROI",(tot.roi>0?"+":"")+tot.roi.toFixed(1)+" %",null,pc(tot.roi)]]:!mpsF.length?[]:[["Matchs",String(nM)],["Maps",String(mpsF.length)],...(ctxG==="LoL"||ctxG==="Dota2"?[]:[["OT",pct(nOT/mpsF.length*100),nOT?nOT+" OT":null,C.yl]])]),];
+    const kp=[["Paris",String(tot.n),tot.w+"-"+tot.l],["WR",pct(tot.wr),tot.avgOdds?"cote @"+tot.avgOdds.toFixed(2):null,tot.wr>=55?C.gr:tot.wr<45?C.rd:null],["Profit",m$(tot.pr),"ROI "+(tot.roi>0?"+":"")+(tot.roi||0).toFixed(1)+" %",pc(tot.pr)],...(ctxF.k==="bk"?[["Misé",Math.round(tot.st)+" "+CUR],["Cote moy.","@"+tot.avgOdds.toFixed(2)],["ROI",(tot.roi>0?"+":"")+tot.roi.toFixed(1)+" %",null,pc(tot.roi)]]:!mpsF.length?[]:[["Matchs",String(nM)],["Maps",String(mpsF.length)],...(ctxG==="LoL"||ctxG==="Dota2"?[]:[["OT",pct(nOT/mpsF.length*100),nOT?nOT+" OT":null,C.yl]])]),];
     const plRows=grp(list,b=>{const p=String(b.player||"").trim();return p?capName(p.toLowerCase()):null;}).sort((a,b)=>b.pr-a.pr);
     const tmRows=grp(list,b=>clubOfBet(b,allPlayers)||b.team||null).sort((a,b)=>b.pr-a.pr);
     const gmRows=grp(list,b=>b.game||null).sort((a,b)=>b.pr-a.pr);
@@ -4515,7 +4520,7 @@ function Explorer({bets,allPlayers,initial=[],title,onClose,teamLogos={},bkPhoto
     <div style={{fontSize:12,fontWeight:800,color:"#9CA3AF",letterSpacing:1}}>Profit</div>
     <div style={{fontSize:40,fontWeight:900,letterSpacing:-1.2,color:A.pr>=0?"#22C55E":"#EF4444",lineHeight:1.1}}>{fmtM(A.pr)}</div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginTop:14}}>
-     {[["Paris",A.n,"#E5E7EB"],["Bilan",A.w+"-"+A.l,"#E5E7EB"],["Réussite",Math.round(A.wr)+"%",A.wr>=55?"#22C55E":A.wr<45?"#EF4444":"#E5E7EB"],["ROI",(A.roi>=0?"+":"")+A.roi.toFixed(1)+"%",col(A.roi)],["Misé",fmtM(A.st).replace("+",""),"#E5E7EB"],["Cote moy.","@"+A.avgOdds.toFixed(2),"#E5E7EB"],["Mise moy.",(A.n?Math.round(A.st/A.n):0)+"$","#E5E7EB"],["Profit/pari",fmtM(A.n?A.pr/A.n:0),col(A.pr)]].map(([l,v,c])=>
+     {[["Paris",A.n,"#E5E7EB"],["Bilan",A.w+"-"+A.l,"#E5E7EB"],["Réussite",Math.round(A.wr)+"%",A.wr>=55?"#22C55E":A.wr<45?"#EF4444":"#E5E7EB"],["ROI",(A.roi>=0?"+":"")+A.roi.toFixed(1)+"%",col(A.roi)],["Misé",fmtM(A.st).replace("+",""),"#E5E7EB"],["Cote moy.","@"+A.avgOdds.toFixed(2),"#E5E7EB"],["Mise moy.",(A.n?Math.round(A.st/A.n):0)+CURS(),"#E5E7EB"],["Profit/pari",fmtM(A.n?A.pr/A.n:0),col(A.pr)]].map(([l,v,c])=>
       <div key={l}><div style={{fontSize:10.5,color:"#6B7280",fontWeight:700,textTransform:"none"}}>{l}</div><div style={{fontSize:16,fontWeight:800,color:c,marginTop:2}}>{v}</div></div>)}
     </div>
    </div>
@@ -4540,7 +4545,7 @@ function Explorer({bets,allPlayers,initial=[],title,onClose,teamLogos={},bkPhoto
     {last.map((b,i)=><div key={b.id||i} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 14px",borderTop:i?"1px solid #1a2233":"none"}}>
      <span style={{width:4,alignSelf:"stretch",borderRadius:2,background:b.status==="won"?"#22C55E":b.status==="lost"?"#EF4444":"#6B7280"}}/>
      <div style={{flex:1,minWidth:0}}><div style={{fontSize:14,fontWeight:700,color:"#F3F4F6",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{b.player} <span style={{color:"#9CA3AF",fontWeight:600}}>{b.overUnder||""} {String(b.description||"").replace(/^(Over|Under)\s/,"")}</span></div>
-      <div style={{fontSize:12,color:"#6B7280"}}>{String(b.datetime||"").slice(0,10)} · @{(b.odds||0).toFixed(2)} · {b.stake}$</div></div>
+      <div style={{fontSize:12,color:"#6B7280"}}>{String(b.datetime||"").slice(0,10)} · @{(b.odds||0).toFixed(2)} · {b.stake}{CURS()}</div></div>
      <span style={{fontSize:14,fontWeight:800,color:col(b.profit||0)}}>{fmtM(b.profit||0)}</span></div>)}
    </Card>
    </>}
@@ -6434,7 +6439,7 @@ function ResultForm({m,allPlayers,clubs=[],tours=[],L,onClose,bets=[],setBets}){
        {!u.c&&<span style={{fontSize:14.5,fontWeight:700}}>Héros ?</span>}<span style={{fontSize:12,color:"#FBBF24"}} title={u.raw}>{u.raw?u.raw+" · ":""}pas reconnu</span>
        <button type="button" title="Attribuer à un joueur" aria-label={"Attribuer "+(u.c||u.raw)} onClick={()=>setPlFor({k:null,n:(u.c||"Héros")+" · "+u.k+" kills",t,unk:{i,u}})} style={{border:"none",background:"transparent",color:"#8A94A3",cursor:"pointer",fontSize:14}}>⚙</button></span></td>
       <td>{u.k}</td>{hsOn&&<td>–</td>}<td className="cut">{r?(u.k/r).toFixed(2):"–"}</td></tr>)}
-     <tr><td colSpan={hsOn?4:3} style={{padding:"4px 10px"}}><button type="button" onClick={()=>setPlFor({k:null,n:"Joueur · "+teamAbbr(t),t,add:true})} style={{height:30,padding:"0 12px",borderRadius:8,border:"1px dashed rgba(251,191,36,.5)",background:"transparent",color:"#FBBF24",fontSize:12.5,fontWeight:800,cursor:"pointer"}}>＋ Ajouter un joueur ({teamAbbr(t)})</button></td></tr>
+     {Object.keys(roster[t]||{}).length<5&&<tr><td colSpan={hsOn?4:3} style={{padding:"4px 10px"}}><button type="button" onClick={()=>setPlFor({k:null,n:"Joueur · "+teamAbbr(t),t,add:true})} style={{height:30,padding:"0 12px",borderRadius:8,border:"1px dashed rgba(251,191,36,.5)",background:"transparent",color:"#FBBF24",fontSize:12.5,fontWeight:800,cursor:"pointer"}}>＋ Ajouter un joueur ({teamAbbr(t)})</button></td></tr>}
      <tr className="tot"><td>Total {teamAbbr(t)}</td><td>{tot(i,t,"k")}</td>{hsOn&&<td>{tot(i,t,"h")}</td>}<td>{r?(tot(i,t,"k")/r).toFixed(2):"–"}{hsOn&&<span style={{display:"block",fontSize:11,opacity:.7,marginTop:1}}>{tot(i,t,"k")?Math.round(tot(i,t,"h")/tot(i,t,"k")*100)+"%":"–"}</span>}</td></tr></React.Fragment>)}
     <tr className="tot"><td>Total map</td><td>{kA+kB}</td>{hsOn&&<td>{tot(i,A,"h")+tot(i,B,"h")}</td>}<td>{r?((kA+kB)/r).toFixed(2):"–"}{hsOn&&<span style={{display:"block",fontSize:11,opacity:.7,marginTop:1}}>{kA+kB?Math.round((tot(i,A,"h")+tot(i,B,"h"))/(kA+kB)*100)+"%":"–"}</span>}</td></tr></tbody></table></div>}
    {W.length>0&&isO&&<div className="warn" style={{marginTop:8}}>{W.map((w,j)=><div key={j}><PI n="alert" s={12}/> {w}</div>)}</div>}
@@ -6531,7 +6536,7 @@ function MLStats({bets=[]}){
    {rows.map(r=><div key={r.l} style={{display:"grid",gridTemplateColumns:G,alignItems:"center",borderTop:"1px solid rgba(255,255,255,.04)",fontSize:12.5,color:"#e5e7eb",opacity:r.n?1:.4}}>
     <div style={{padding:"8px"}}><div style={{fontWeight:700}}>{r.n0}</div><div style={{fontSize:10.5,color:"#8b93a7"}}>{r.l}</div></div>
     <div style={{textAlign:"center"}}>{r.n||"—"}</div><div style={{textAlign:"center",color:"#9ca3af"}}>{r.n?r.w+"-"+(r.n-r.w):"—"}</div>
-    <div style={{textAlign:"center",fontWeight:800,color:pc(r.pr)}}>{r.n?(r.pr>=0?"+":"")+r.pr.toFixed(0)+"$":"—"}</div>
+    <div style={{textAlign:"center",fontWeight:800,color:pc(r.pr)}}>{r.n?(r.pr>=0?"+":"")+r.pr.toFixed(0)+CURS():"—"}</div>
     <div style={{textAlign:"center",fontWeight:800,color:pc(r.roi)}}>{r.n?(r.roi>=0?"+":"")+r.roi.toFixed(0)+"%":"—"}</div></div>)}
   </div>
  </div>);
@@ -6838,7 +6843,7 @@ function Adjustments({bets,setBets,bookmakers}){
  const [date,setDate]=useState(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");});
  const [del,setDel]=useState(null);
  const tot=items.reduce((x,d)=>x+(Number(d.amount)||0),0);
- const f=v=>(v>0?"+":v<0?"−":"")+Math.abs(Math.round(v*100)/100).toLocaleString("fr-CA",{minimumFractionDigits:2,maximumFractionDigits:2})+" $";
+ const f=v=>(v>0?"+":v<0?"−":"")+Math.abs(Math.round(v*100)/100).toLocaleString("fr-CA",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+CUR;
  const add=()=>{const v=Math.abs(parseFloat(String(amt).replace(",",".")));if(!v)return;setBets(p=>[adjToBet({id:Date.now(),date,amount:sign*v,note:note.trim(),bookmaker:bk}),...p]);setAmt("");setNote("");};
  const segB=on=>({flex:1,height:38,borderRadius:9,border:"none",fontWeight:900,fontSize:13,cursor:"pointer",background:on?(sign<0?"#EF4444":"#16a34a"):"transparent",color:on?"#fff":"#8b93a7"});
  return(<div style={{marginBottom:8}}>
@@ -6892,7 +6897,7 @@ function BkFlows({flows=[],setFlows,bookmakers=[],bets=[],season="all",cap=500,s
   <SuiviHead n="wallet" color="#22C55E" title="Dépôts & retraits" sub={list.length?"Déposé "+n2(T.ds)+" SOL · Retiré "+n2(T.rs)+" SOL":null} open={open} onClick={()=>setOpen(v=>!v)}/>
   {open&&<div style={SV_BODY}>
    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginBottom:12}}>
-    {[["DÉPOSÉ",T.ds,"#93C5FD"],["RETIRÉ",T.rs,"#22C55E"],["NET",T.rs-T.ds,T.rs-T.ds>=0?"#22C55E":"#EF4444"]].map(([l,v,c])=><div key={l} style={{background:"#0b1120",border:"1px solid #1F2937",borderRadius:12,padding:"10px 6px",textAlign:"center"}}><div style={{fontSize:10.5,fontWeight:800,color:"#9CA3AF"}}>{l}</div><div style={{fontSize:17,fontWeight:900,color:c}}>{(l==="NET"&&v>0?"+":"")+n2(v)}</div><div style={{fontSize:10.5,color:"#6b7280"}}>SOL{px?" · ≈ "+Math.round(v*px).toLocaleString("fr-CA")+" $":""}</div></div>)}
+    {[["DÉPOSÉ",T.ds,"#93C5FD"],["RETIRÉ",T.rs,"#22C55E"],["NET",T.rs-T.ds,T.rs-T.ds>=0?"#22C55E":"#EF4444"]].map(([l,v,c])=><div key={l} style={{background:"#0b1120",border:"1px solid #1F2937",borderRadius:12,padding:"10px 6px",textAlign:"center"}}><div style={{fontSize:10.5,fontWeight:800,color:"#9CA3AF"}}>{l}</div><div style={{fontSize:17,fontWeight:900,color:c}}>{(l==="NET"&&v>0?"+":"")+n2(v)}</div><div style={{fontSize:10.5,color:"#6b7280"}}>SOL{px?" · ≈ "+Math.round(v*px).toLocaleString("fr-CA")+" "+CUR:""}</div></div>)}
    </div>
    <div style={{display:"flex",gap:4,padding:3,borderRadius:12,background:"rgba(255,255,255,.04)",marginBottom:8}}>
     {[["depot","Dépôt","#3B82F6"],["retrait","Retrait","#22C55E"]].map(([k,l,c])=><button key={k} onClick={()=>setType(k)} style={{flex:1,height:42,borderRadius:10,border:"none",fontWeight:900,fontSize:14,cursor:"pointer",background:type===k?c:"transparent",color:type===k?"#fff":"#8b93a7"}}>{l}</button>)}
@@ -6911,8 +6916,8 @@ function BkFlows({flows=[],setFlows,bookmakers=[],bets=[],season="all",cap=500,s
    {list.length===0?<div style={{fontSize:12.5,color:"#8b93a7",textAlign:"center",padding:8}}>Aucun mouvement pour l'instant.</div>:
     list.map(d=>{const sq=solOf(d);const c=d.type==="retrait"?"#22C55E":d.type==="depot"?"#60A5FA":"#EF4444";return(<div key={d.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 4px",borderTop:"1px solid rgba(255,255,255,.06)"}}>
      <span style={{width:34,height:34,borderRadius:10,background:c+"22",color:c,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:900,flexShrink:0}}>{d.type==="retrait"?"↓":d.type==="depot"?"↑":"!"}</span>
-     <div style={{flex:1,minWidth:0}}><div style={{fontSize:13.5,color:"#e5e7eb",fontWeight:800}}>{d.type==="retrait"?"Retrait":d.type==="depot"?"Dépôt":"Bloqué"} · {d.bk}</div><div style={{fontSize:11.5,color:"#8b93a7"}}>{new Date(d.date+"T12:00:00").toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"numeric"})}{d.amount?" · ≈ "+Math.round(d.amount)+" $":""}</div></div>
-     <b style={{fontSize:15,color:c}}>{sq!=null?(d.type==="retrait"?"+":"−")+n2(sq)+" SOL":(d.type==="retrait"?"+":"−")+Math.round(d.amount)+" $"}</b>
+     <div style={{flex:1,minWidth:0}}><div style={{fontSize:13.5,color:"#e5e7eb",fontWeight:800}}>{d.type==="retrait"?"Retrait":d.type==="depot"?"Dépôt":"Bloqué"} · {d.bk}</div><div style={{fontSize:11.5,color:"#8b93a7"}}>{new Date(d.date+"T12:00:00").toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"numeric"})}{d.amount?" · ≈ "+Math.round(d.amount)+" "+CUR:""}</div></div>
+     <b style={{fontSize:15,color:c}}>{sq!=null?(d.type==="retrait"?"+":"−")+n2(sq)+" SOL":(d.type==="retrait"?"+":"−")+Math.round(d.amount)+" "+CUR}</b>
      {del===d.id?<button onClick={()=>{setFlows(p=>p.filter(x=>x.id!==d.id));setDel(null);}} style={{height:30,padding:"0 10px",borderRadius:8,border:"none",background:"#EF4444",color:"#fff",fontSize:12,fontWeight:800,cursor:"pointer"}}>Confirmer</button>
       :<button onClick={()=>setDel(d.id)} aria-label="Supprimer" style={{width:30,height:30,borderRadius:8,border:"1px solid #1F2937",background:"transparent",color:"#6b7280",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="trash" s={13}/></button>}
     </div>);})}
@@ -6963,12 +6968,12 @@ function BkSettings({bk,onClose,upd,onDelete,quickUnits,setQuickUnits,bookmakers
  const [tab,setTab]=useState("cap");const [name,setName]=useState(bk.name);const [start,setStart]=useState(String(bk.start||""));const [unit,setUnit]=useState(String(bk.unitPct||1));const [tax,setTax]=useState(String(bk.taxPct??""));
  const [qu,setQu]=useState(quickUnits.map(String));const [ub,setUb]=useState("");const [ua,setUa]=useState("");const [un,setUn]=useState("");const [delTxt,setDelTxt]=useState("");
  const num=v=>parseFloat(String(v).replace(",","."));const st=num(start)||0,up=num(unit)||1;const u$=st*up/100;
- const dirty=name!==bk.name||st!==(bk.start||0)||up!==(bk.unitPct||1)||String(tax)!==String(bk.taxPct??"")||qu.join()!==quickUnits.map(String).join();
- const save=()=>{upd({name:name.trim()||bk.name,start:st,unitPct:up,taxPct:tax===""?null:num(tax)});const q2=qu.map(num);if(q2.every(v=>v>0)){setQuickUnits(q2);try{localStorage.setItem("v7_quick_units",JSON.stringify(q2));}catch(e){}}onClose();};
- const unpaid=bk.unpaid||[];const unT=unpaid.reduce((t,u)=>t+(Number(u.amount)||0),0);
+ const dirty=name!==bk.name||st!==(bk.start||0)||String(tax)!==String(bk.taxPct??"");
+ const save=()=>{const h=[...(bk.hist||[])];if(st!==(bk.start||0))h.push({date:localYMD(new Date()),type:"Capital",amount:st});if(String(tax)!==String(bk.taxPct??""))h.push({date:localYMD(new Date()),type:"Taux d'impôt",amount:tax===""?null:num(tax),pct:true});upd({name:name.trim()||bk.name,start:st,taxPct:tax===""?null:num(tax),hist:h});onClose();};
+ const [ut,setUt]=useState("Impayé");const unpaid=bk.unpaid||[];const unT=unpaid.filter(u=>!u.type||u.type==="Impayé").reduce((t,u)=>t+(Number(u.amount)||0),0);
  const inp={height:46,borderRadius:12,border:"1px solid #1F2937",background:"#0b1120",color:"#fff",fontSize:16,fontWeight:700,padding:"0 12px",colorScheme:"dark",minWidth:0,boxSizing:"border-box",width:"100%"};
  const L=({t,sub})=><div style={{margin:"16px 0 7px"}}><div style={{fontSize:12,fontWeight:800,color:"#c4b5fd",letterSpacing:".5px"}}>{t}</div>{sub&&<div style={{fontSize:11.5,color:"#6b7280",marginTop:2}}>{sub}</div>}</div>;
- const tabs=[["cap","Capital & mises"],["imp","Impôts & impayés"],["adj","Ajustements"],["net","Nettoyage"]];
+ const tabs=[["cap","Capital"],["imp","Impôts & impayés"],["net","Nettoyage"]];const [cur,setCurS]=useState(CUR);
  return <div style={{position:"fixed",inset:0,zIndex:92,background:"rgba(0,0,0,.65)",display:"flex",alignItems:"flex-end",justifyContent:"center"}} onClick={onClose}>
   <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:560,maxHeight:"92vh",overflowY:"auto",background:"#0f1524",borderRadius:"22px 22px 0 0",border:"1px solid rgba(255,255,255,.08)",padding:"18px 16px 30px",boxSizing:"border-box"}}>
    <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}><span style={{width:40,height:40,borderRadius:12,background:"rgba(124,58,237,.2)",color:"#c4b5fd",display:"flex",alignItems:"center",justifyContent:"center",fontSize:20}}>⚙</span>
@@ -6980,29 +6985,33 @@ function BkSettings({bk,onClose,upd,onDelete,quickUnits,setQuickUnits,bookmakers
     <L t="CAPITAL DE DÉPART"/>
     <div style={{...inp,display:"flex",alignItems:"center"}}><input type="number" inputMode="decimal" value={start} onChange={e=>setStart(e.target.value)} aria-label="Capital de départ" style={{flex:1,minWidth:0,border:"none",outline:"none",background:"transparent",color:"#fff",fontSize:18,fontWeight:900}}/><span style={{color:"#9ca3af"}}>$</span></div>
     {stats&&<div style={{fontSize:12,color:"#9ca3af",marginTop:6}}>Actuel : {Math.round(st+stats.p-(stats.unp||0)).toLocaleString("fr-CA")} $ ({fmtM(stats.p)} sur {stats.n} paris{stats.unp?", −"+Math.round(stats.unp)+" $ impayés":""})</div>}
-    <L t="UNITÉ DE MISE (% DU CAPITAL)"/>
-    <div style={{display:"flex",gap:6}}>{["0.5","0.75","1","1.25","1.5","2"].map(v=><button key={v} onClick={()=>setUnit(v)} style={{flex:1,height:44,borderRadius:11,border:"1.5px solid "+(String(up)===v||num(unit)===num(v)?"#8b5cf6":"#1F2937"),background:num(unit)===num(v)?"rgba(124,58,237,.22)":"#0b1120",color:num(unit)===num(v)?"#fff":"#9ca3af",fontWeight:800,fontSize:13.5,cursor:"pointer"}}>{v.replace(".",",")} %</button>)}</div>
-    <div style={{fontSize:12.5,color:"#cbd5e1",marginTop:8}}>1 unité = <b style={{color:"#fff"}}>{(Math.round(u$*100)/100).toLocaleString("fr-CA")} $</b></div>
-    <L t="MISES RAPIDES PAR DÉFAUT"/>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6}}>{qu.map((v,i)=><div key={i} style={{background:"#0b1120",border:"1px solid #1F2937",borderRadius:11,padding:"6px 8px"}}><input type="number" inputMode="decimal" step="0.25" value={v} onChange={e=>setQu(a=>a.map((y,j)=>j===i?e.target.value:y))} aria-label={"Mise rapide "+(i+1)} style={{width:"100%",border:"none",outline:"none",background:"transparent",color:"#fff",fontSize:15,fontWeight:800}}/><div style={{fontSize:11,color:"#9ca3af"}}>= {Math.round(u$*(num(v)||0))} $</div></div>)}</div>
+    <L t="DEVISE"/>
+    <div style={{display:"flex",gap:6}}>{[["$","Dollar $"],["€","Euro €"]].map(([v,l])=><button key={v} onClick={()=>{if(v===CUR)return;setCurS(v);setCur(v);setTimeout(()=>{try{location.reload();}catch(e){}},250);}} aria-pressed={cur===v} style={{flex:1,height:46,borderRadius:12,border:"1.5px solid "+(cur===v?"#8b5cf6":"#1F2937"),background:cur===v?"rgba(124,58,237,.2)":"#0b1120",color:"#fff",fontWeight:800,fontSize:14.5,cursor:"pointer"}}>{l}</button>)}</div>
+    <div style={{fontSize:11.5,color:"#6b7280",marginTop:6}}>Tous les montants du site passent dans cette devise (la page se recharge).</div>
    </>}
    {tab==="imp"&&<>
     <L t="TAUX D'IMPÔT ESTIMÉ (%)"/>
     <div style={{...inp,display:"flex",alignItems:"center"}}><input type="number" inputMode="decimal" value={tax} onChange={e=>setTax(e.target.value)} placeholder="Auto" aria-label="Taux d'impôt" style={{flex:1,minWidth:0,border:"none",outline:"none",background:"transparent",color:"#fff",fontSize:17,fontWeight:800}}/><span style={{color:"#9ca3af"}}>%</span></div>
-    {stats&&tax!==""&&<div style={{fontSize:12.5,color:"#cbd5e1",marginTop:6}}>Impôt estimé : <b style={{color:"#fca5a5"}}>{Math.round(Math.max(0,stats.p-(stats.unp||0))*num(tax)/100)} $</b> sur {fmtM(stats.p-(stats.unp||0))}</div>}
+    {stats&&tax!==""&&<div style={{fontSize:12.5,color:"#cbd5e1",marginTop:6}}>Impôt estimé : <b style={{color:"#fca5a5"}}>{Math.round(Math.max(0,stats.p-(stats.unp||0))*num(tax)/100)} {CUR}</b> sur {fmtM(stats.p-(stats.unp||0))}</div>}
     {taxTool&&<div style={{marginTop:10}}>{taxTool}</div>}
     <L t="DÉDUCTIONS : BOOKS IMPAYÉS"/>
     {unpaid.map((u,i)=><div key={i} style={{display:"flex",alignItems:"center",gap:8,padding:"10px 12px",borderRadius:12,background:"rgba(239,68,68,.06)",border:"1px solid rgba(239,68,68,.2)",marginBottom:6}}>
-     <div style={{flex:1,minWidth:0}}><b style={{color:"#fff"}}>{u.bk}</b><div style={{fontSize:11.5,color:"#9ca3af"}}>{u.date?new Date(u.date+"T12:00:00").toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"numeric"}):""}{u.note?" · "+u.note:""}</div></div>
-     <b style={{color:"#f87171"}}>−{Math.round(u.amount)} $</b>
+     <div style={{flex:1,minWidth:0}}><b style={{color:"#fff"}}>{u.bk}</b> <span style={{fontSize:11,fontWeight:800,color:"#fca5a5"}}>{u.type||"Impayé"}</span><div style={{fontSize:11.5,color:"#9ca3af"}}>{u.date?new Date(u.date+"T12:00:00").toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"numeric"}):""}{u.note?" · "+u.note:""}</div></div>
+     <b style={{color:"#f87171"}}>−{Math.round(u.amount)} {CUR}</b>
      <button onClick={()=>upd({unpaid:unpaid.filter((_,j)=>j!==i)})} aria-label="Retirer" style={{width:30,height:30,borderRadius:8,border:"1px solid #1F2937",background:"transparent",color:"#6b7280",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="trash" s={13}/></button></div>)}
-    {unT>0&&<div style={{fontSize:12.5,color:"#fca5a5",fontWeight:800,margin:"2px 0 8px"}}>Total impayé : −{Math.round(unT)} $</div>}
+    {unT>0&&<div style={{fontSize:12.5,color:"#fca5a5",fontWeight:800,margin:"2px 0 8px"}}>Total impayé : −{Math.round(unT)} {CUR}</div>}
     <div style={{display:"flex",gap:6}}><select value={ub} onChange={e=>setUb(e.target.value)} aria-label="Bookmaker" style={{...inp,flex:1,fontSize:14,color:ub?"#fff":"#6b7280"}}><option value="">Bookmaker…</option>{bookmakers.map(x=><option key={x} value={x}>{x}</option>)}</select>
      <input type="number" inputMode="decimal" placeholder="$" value={ua} onChange={e=>setUa(e.target.value)} aria-label="Montant impayé" style={{...inp,width:100}}/></div>
+    <div style={{display:"flex",gap:6,marginTop:6}}>{["Impayé","Retrait","Dépôt","Impôt payé"].map(t=><button key={t} onClick={()=>setUt(t)} aria-pressed={ut===t} style={{flex:1,height:36,borderRadius:10,border:"1px solid "+(ut===t?"#8b5cf6":"#1F2937"),background:ut===t?"rgba(124,58,237,.2)":"#0b1120",color:ut===t?"#fff":"#9ca3af",fontWeight:700,fontSize:12,cursor:"pointer"}}>{t}</button>)}</div>
     <input value={un} onChange={e=>setUn(e.target.value)} placeholder="Note (ex. compte fermé, solde gardé)" aria-label="Note" style={{...inp,fontSize:14,fontWeight:500,marginTop:6}}/>
-    <button disabled={!ub||!(num(ua)>0)} onClick={()=>{upd({unpaid:[...unpaid,{bk:ub,amount:num(ua),date:localYMD(new Date()),note:un.trim()}]});setUb("");setUa("");setUn("");}} style={{width:"100%",height:46,marginTop:8,borderRadius:12,border:"none",background:ub&&num(ua)>0?"#EF4444":"#1f2937",color:ub&&num(ua)>0?"#fff":"#6b7280",fontWeight:900,fontSize:14,cursor:"pointer"}}>Ajouter la déduction</button>
+    <button disabled={!ub||!(num(ua)>0)} onClick={()=>{const e={bk:ub,type:ut,amount:num(ua),date:localYMD(new Date()),note:un.trim()};upd({unpaid:[...unpaid,e],hist:[...(bk.hist||[]),{date:e.date,type:ut+" · "+ub,amount:-e.amount,note:e.note}]});setUb("");setUa("");setUn("");}} style={{width:"100%",height:46,marginTop:8,borderRadius:12,border:"none",background:ub&&num(ua)>0?"#EF4444":"#1f2937",color:ub&&num(ua)>0?"#fff":"#6b7280",fontWeight:900,fontSize:14,cursor:"pointer"}}>Ajouter la déduction</button>
    </>}
-   {tab==="adj"&&<div style={{marginTop:12}}>{tools&&tools.adj}</div>}
+   {tab==="imp"&&<><L t="HISTORIQUE" sub="Date · type de transaction · montant"/>
+    {(bk.hist||[]).length===0?<div style={{fontSize:12.5,color:"#6b7280"}}>Aucune transaction pour l'instant.</div>:
+    <div style={{borderRadius:12,border:"1px solid #1F2937",overflow:"hidden"}}>{[...(bk.hist||[])].reverse().map((h,i)=><div key={i} style={{display:"grid",gridTemplateColumns:"86px minmax(0,1fr) auto",gap:8,alignItems:"center",padding:"9px 12px",borderTop:i?"1px solid #1F2937":"none",fontSize:13}}>
+     <span style={{color:"#9ca3af",fontVariantNumeric:"tabular-nums"}}>{h.date?new Date(h.date+"T12:00:00").toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"2-digit"}):""}</span>
+     <span style={{color:"#e5e7eb",fontWeight:700,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{h.type}{h.note?<span style={{color:"#6b7280",fontWeight:500}}> · {h.note}</span>:null}</span>
+     <b style={{color:h.pct?"#c4b5fd":Number(h.amount)<0?"#f87171":"#86efac",fontVariantNumeric:"tabular-nums"}}>{h.amount==null?"Auto":h.pct?h.amount+" %":(Number(h.amount)<0?"−":"")+Math.abs(Math.round(h.amount)).toLocaleString("fr-CA")+(CUR==="€"?" €":" $")}</b></div>)}</div>}</>}
    {tab==="net"&&<div style={{marginTop:12}}>{tools&&tools.clean}
     {onDelete&&<><L t="ZONE SENSIBLE"/>
     <div style={{padding:12,borderRadius:14,border:"1px solid rgba(239,68,68,.25)",background:"rgba(239,68,68,.04)"}}>
@@ -7110,25 +7119,87 @@ function potToBet(x){
   datetime:x.start||x.at,mapTag:"Map "+x.map,isHeadshot:hs,isLive:x.mode==="live",isDuel:duel,isEv:!!x.is_ev,
   profit:x.profit!=null&&st!=="pending"?Number(x.profit):calcProfit(st,stake,odds),
   ppLine:x.pp_line!=null?Number(x.pp_line):null,ppMapType:x.pp_maps?("Map "+x.pp_maps):null,ppEdge:x.edge!=null?Number(x.edge):null,updatedAt:0});}
-function SimulationTab({allPlayers={},onStats}){
- const [per,setPer]=useState(()=>{try{return localStorage.getItem("v8_sim_per")||"all";}catch(e){return "30";}});
- const [tab,setTab]=useState("apercu");const [rows,setRows]=useState(()=>_SIMC[per]||null);const [err,setErr]=useState(null);
- const [homeN,setHomeN]=useState(15);const [period,setPeriod]=useState(null);
+const SIM_TAGS_DEF={bot:{t:"BOT",c:"#a78bfa",on:true},bet:{t:"+BET",c:"#22C55E",on:true},live:{t:"EN JEU",c:"#38BDF8",on:true},draft:{t:"CHAMP",c:"#F59E0B",on:true},neu:{t:"NOUVEAU",c:"#F472B6",on:true}};
+function useSimSet(){const [S,setS]=useState(()=>{try{return {units:false,compound:false,tags:SIM_TAGS_DEF,...JSON.parse(localStorage.getItem("v8_simset")||"{}")};}catch(e){return {units:false,compound:false,tags:SIM_TAGS_DEF};}});
+ const up=p=>setS(o=>{const n={...o,...p};try{localStorage.setItem("v8_simset",JSON.stringify(n));}catch(e){}return n;});const T={...SIM_TAGS_DEF};Object.keys(T).forEach(k=>{T[k]={...T[k],...((S.tags||{})[k]||{})};});return [{...S,tags:T},up];}
+// % du pot → montant selon la bankroll Saison 2027 (intérêt composé : 1 % recalculé chaque jour sur la bk du début de journée)
+function simMoney(raw,cap,S,real,seen){
+ const C=Number(cap)||1000;const byDay={};raw.forEach(x=>{(byDay[x.day||""]=byDay[x.day||""]||[]).push(x);});
+ const realK=new Set((real||[]).map(b=>cutNorm(b.player)+"|"+String(b.mapTag||"")+"|"+String(b.description||"").match(/[\d.]+/)?.[0]));
+ let bk=C;const out=[];
+ Object.keys(byDay).sort().forEach(d=>{const u=(S.compound?bk:C)/100;let dp=0;
+  byDay[d].forEach(x=>{const pct=Number(x.stake_pct)||(Math.max(.5,Number(x.edge)||0)+(x.stat==="headshots"?.25:0));const b=potToBet(x);
+   const st=b.status,o=Number(x.odds)||0;const pU=st==="won"?pct*(o-1):st==="lost"?-pct:0;const p$=pU*u;dp+=st==="won"||st==="lost"?p$:0;
+   const tg=[];const T=S.tags;if(x.is_ev&&T.bot.on)tg.push(T.bot);if(realK.has(cutNorm(b.player)+"|"+b.mapTag+"|"+String(x.line))&&T.bet.on)tg.push(T.bet);
+   if(x.mode==="live"&&T.live.on)tg.push(T.live);if(x.mode==="draft"&&T.draft.on)tg.push(T.draft);if(seen&&x.at&&new Date(x.at).getTime()>seen&&st==="pending"&&T.neu.on)tg.push(T.neu);
+   out.push({...b,isLive:false,tags:tg,_x:x,_pct:pct,_u:u,stake:S.units?Math.round(pct*100)/100:Math.round(pct*u*100)/100,profit:S.units?pU:p$,_p$:p$});});
+  bk+=dp;});
+ return {bets:out,bk};}
+function SimSettings({S,up,cap}){const Row=({on,onClick,t,sub})=><button onClick={onClick} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"12px 14px",background:"transparent",border:"none",borderTop:"1px solid #1F2937",color:"#e5e7eb",cursor:"pointer",textAlign:"left"}}>
+  <span style={{flex:1}}><b style={{fontSize:14.5}}>{t}</b><span style={{display:"block",fontSize:12,color:"#9ca3af",marginTop:2}}>{sub}</span></span>
+  <span style={{width:44,height:26,borderRadius:13,background:on?"#7c3aed":"#374151",position:"relative",flexShrink:0}}><span style={{position:"absolute",top:3,left:on?21:3,width:20,height:20,borderRadius:"50%",background:"#fff",transition:"left .15s"}}/></span></button>;
+ return <div style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderRadius:16,overflow:"hidden"}}>
+  <div style={{padding:"12px 14px",fontSize:12.5,color:"#9ca3af"}}>Bankroll Simulation = bankroll <b style={{color:"#fff"}}>Saison 2027</b> : {Math.round(Number(cap)||0).toLocaleString("fr-CA")} {CUR} → 1 % = {Math.round((Number(cap)||0))/100} {CUR}</div>
+  <Row on={S.units} onClick={()=>up({units:!S.units})} t="Afficher en unités (U)" sub="1 U = 1 % de la bankroll"/>
+  <Row on={S.compound} onClick={()=>up({compound:!S.compound})} t="Intérêt composé (visuel)" sub="Chaque jour, 1 % est recalculé sur la bk du début de journée (5 000 → 5 400 : 1 U = 54)"/>
+  <div style={{padding:"12px 14px 6px",borderTop:"1px solid #1F2937",fontSize:11,fontWeight:800,color:"#6b7489",letterSpacing:.5}}>TAGS (TOUCHE POUR AFFICHER / MASQUER, RENOMME)</div>
+  {Object.entries(S.tags).map(([k,t])=><div key={k} style={{display:"flex",alignItems:"center",gap:8,padding:"7px 14px"}}>
+   <button onClick={()=>up({tags:{...S.tags,[k]:{...t,on:!t.on}}})} style={{minWidth:74,height:28,borderRadius:7,border:"1px solid "+t.c+"66",background:t.on?t.c+"22":"transparent",color:t.on?t.c:"#4b5563",fontWeight:900,fontSize:11,cursor:"pointer",textDecoration:t.on?"none":"line-through"}}>{t.t}</button>
+   <input value={t.t} onChange={e=>up({tags:{...S.tags,[k]:{...t,t:e.target.value.toUpperCase().slice(0,10)}}})} aria-label={"Nom du tag "+t.t} style={{flex:1,minWidth:0,height:32,borderRadius:8,border:"1px solid #1F2937",background:"#0b1120",color:"#fff",padding:"0 8px",fontSize:16}}/>
+   <input type="color" value={t.c} onChange={e=>up({tags:{...S.tags,[k]:{...t,c:e.target.value}}})} aria-label="Couleur" style={{width:34,height:32,border:"none",background:"transparent",padding:0}}/>
+   <span style={{fontSize:11,color:"#6b7280",width:110}}>{{bot:"envoyé par le bot",bet:"aussi dans Mes Paris",live:"match en cours (map 2+)",draft:"LoL après draft",neu:"depuis ta visite"}[k]}</span></div>)}
+  <div style={{height:8}}/></div>;}
+function SimBetSheet({b,all,onClose,U}){const x=b._x||{};const [A,B]=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i);
+ const fin=L=>{const s=L.filter(y=>y.status==="won"||y.status==="lost");const w=s.filter(y=>y.status==="won").length;const p=s.reduce((a,y)=>a+(Number(y.profit)||0),0);const m=s.reduce((a,y)=>a+(Number(y.stake)||0),0);return {n:s.length,w,l:s.length-w,p,roi:m?p/m*100:0};};
+ const eb=v=>Math.round((Number(v)||0)*2)/2;const g=GNORM(b.game);
+ const line=fin(all.filter(y=>GNORM(y.game)===g&&y.overUnder===b.overUnder&&eb(y._x&&y._x.edge)===eb(x.edge)));
+ const pl=fin(all.filter(y=>cutNorm(y.player)===cutNorm(b.player)));const cl=b.team?fin(all.filter(y=>y.team&&teamKey(y.team)===teamKey(b.team)&&GNORM(y.game)===g)):null;
+ const others=all.filter(y=>y.id!==b.id&&y.status==="pending"&&cutNorm(y.player)===cutNorm(b.player));const linked=b.status!=="pending";
+ const Box=({t,s})=><div style={{background:"#0b1120",border:"1px solid #1F2937",borderRadius:12,padding:"10px 12px",marginTop:8}}><div style={{fontSize:11,fontWeight:800,color:"#9ca3af",letterSpacing:.4}}>{t}</div>
+  {s.n?<div style={{display:"flex",alignItems:"baseline",gap:10,marginTop:4}}><b style={{fontSize:18,color:s.p>=0?"#22C55E":"#EF4444"}}>{fmtM(s.p,U)}</b><span style={{fontSize:12.5,color:"#cbd5e1"}}>{s.w}-{s.l} · ROI {(s.roi>=0?"+":"")+s.roi.toFixed(1)}%</span></div>:<div style={{fontSize:12.5,color:"#6b7280",marginTop:4}}>Aucun pari terminé</div>}</div>;
+ const T=({n})=>{const lg=n&&teamLogoOf(n,b.game);return <span style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6,flex:1,minWidth:0}}>{lg?<img src={lg} alt="" style={{width:44,height:44,objectFit:"contain"}}/>:<span style={{width:44,height:44,borderRadius:10,background:"#1f2937",display:"flex",alignItems:"center",justifyContent:"center",color:"#9ca3af",fontWeight:900}}>{String(n||"?").slice(0,3).toUpperCase()}</span>}<b style={{fontSize:13.5,color:"#fff",textAlign:"center",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:"100%"}}>{n||"?"}</b></span>;};
+ return <div style={{position:"fixed",inset:0,zIndex:95,background:"rgba(0,0,0,.65)",display:"flex",alignItems:"flex-end",justifyContent:"center"}} onClick={onClose}>
+  <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:560,maxHeight:"90vh",overflowY:"auto",background:"#0f1524",borderRadius:"22px 22px 0 0",border:"1px solid rgba(255,255,255,.08)",padding:"16px 16px 28px",boxSizing:"border-box"}}>
+   <div style={{display:"flex",alignItems:"center",gap:8}}><T n={A}/><span style={{fontSize:13,fontWeight:900,color:"#6b7280"}}>VS</span><T n={B}/></div>
+   <button onClick={()=>{const d=String(x.start||x.day||"").slice(0,10)||x.day;onClose();try{window.dispatchEvent(new CustomEvent("emeieks-open-result",{detail:{teams:[A,B].filter(Boolean),day:x.day||d,start:x.start,game:b.game}}));}catch(e){}}} style={{display:"block",margin:"10px auto 0",height:38,padding:"0 18px",borderRadius:11,border:"1px solid "+(linked?"#1F2937":"#8b5cf6"),background:linked?"transparent":"rgba(124,58,237,.2)",fontSize:14,fontWeight:linked?600:900,color:linked?"#6b7280":"#fff",textDecoration:linked?"line-through":"none",cursor:"pointer"}}>{linked?"Match lié":"Lier le match"}</button>
+   <div style={{marginTop:12,fontSize:15,fontWeight:900,color:"#fff"}}>{b.player} · {b.mapTag} · {b.description} @{(+b.odds||0).toFixed(2)}</div>
+   <Box t={g+" · "+(b.overUnder==="over"?"Over":b.overUnder==="under"?"Under":"Duel")+" · écart "+eb(x.edge)} s={line}/>
+   <Box t={"Tous les paris Simulation sur "+b.player} s={pl}/>
+   {cl&&<Box t={"Paris sur le club "+b.team} s={cl}/>}
+   <div style={{fontSize:11,fontWeight:800,color:"#9ca3af",letterSpacing:.4,margin:"14px 0 6px"}}>AUTRES PARIS EN COURS SUR {String(b.player).toUpperCase()}</div>
+   {others.length?<div className="stat-bloc">{others.map(o=><BetRow key={o.id} bet={o} unit={U}/>)}</div>:<div style={{fontSize:12.5,color:"#6b7280"}}>Aucun</div>}
+   <button onClick={onClose} style={{width:"100%",height:46,marginTop:14,borderRadius:12,border:"1px solid #1F2937",background:"transparent",color:"#cbd5e1",fontWeight:800,fontSize:14,cursor:"pointer"}}>Fermer</button>
+  </div></div>;}
+function SimParis({bets,U,onOpen}){const [open,setOpen]=useState({});
+ const months=useMemo(()=>{const M={};[...bets].sort((a,b)=>String(b.datetime||"").localeCompare(String(a.datetime||""))).forEach(b=>{const d=toDateKey(b.datetime)||"?";const m=d.slice(0,7);(M[m]=M[m]||{})[d]=(M[m][d]||[]);M[m][d].push(b);});return Object.entries(M);},[bets]);
+ const tot=L=>{const s=L.filter(b=>b.status==="won"||b.status==="lost");const w=s.filter(b=>b.status==="won").length;return {p:s.reduce((a,b)=>a+(Number(b.profit)||0),0),w,l:s.length-w,n:L.length};};
+ if(!bets.length)return <div style={{padding:"30px 0",textAlign:"center",color:"#6b7280",fontSize:13}}>Aucun pari Simulation.</div>;
+ return <div>{months.map(([m,days],mi)=>{const all=Object.values(days).flat();const t=tot(all);const isO=open[m]??mi===0;const [y,mo]=m.split("-").map(Number);
+  return <div key={m} style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderRadius:16,marginBottom:10,overflow:"hidden"}}>
+   <button onClick={()=>setOpen(o=>({...o,[m]:!isO}))} style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"13px 14px",background:"transparent",border:"none",color:"#fff",cursor:"pointer"}}>
+    <b style={{fontSize:16,flex:1,textAlign:"left",textTransform:"capitalize"}}>{FR_MONTHS[mo-1]} {y}</b><span style={{fontSize:12,color:"#9ca3af"}}>{t.w}-{t.l} · {t.n} paris</span>
+    <b style={{fontSize:15,color:t.p>=0?"#22C55E":"#EF4444"}}>{fmtM(t.p,U)}</b><span style={{color:"#6b7280"}}>{isO?"▴":"▾"}</span></button>
+   {isO&&Object.entries(days).map(([d,L])=>{const td=tot(L);return <div key={d}>
+    <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 14px",background:"rgba(255,255,255,.03)",borderTop:"1px solid #1F2937",fontSize:12.5}}>
+     <b style={{flex:1,color:"#cbd5e1",textTransform:"capitalize"}}>{new Date(d+"T12:00:00").toLocaleDateString("fr-CA",{weekday:"short",day:"numeric",month:"short"})}</b>
+     <span style={{color:"#9ca3af"}}>{td.w}-{td.l}{L.length-td.w-td.l>0?" · "+(L.length-td.w-td.l)+" en cours":""}</span><b style={{color:td.p>=0?"#22C55E":"#EF4444"}}>{fmtM(td.p,U)}</b></div>
+    <div className="stat-bloc" style={{padding:"6px 8px"}}>{L.map(b=><BetRow key={b.id} bet={b} unit={U} onOpen={onOpen}/>)}</div></div>;})}
+  </div>;})}</div>;}
+function SimulationTab({allPlayers={},onStats,cap=1000,realBets=EMPTY_ARR}){
+ const per="all";const [S,up]=useSimSet();const U=S.units?"U":CUR;
+ const [seen]=useState(()=>{let v=0;try{v=Number(localStorage.getItem("v8_sim_seen"))||0;localStorage.setItem("v8_sim_seen",String(Date.now()));}catch(e){}return v;});
+ const [tab,setTab]=useState("apercu");const [raw,setRaw]=useState(()=>_SIMC[per]||null);const [err,setErr]=useState(null);
+ const [homeN,setHomeN]=useState(15);const [period,setPeriod]=useState(null);const [sel,setSel]=useState(null);
  const load=useCallback((force)=>{
-  const c=_SIMC[per];if(c&&!force){setRows(c);return;}
-  setErr(null);if(!c)setRows(null);
-  const since=per==="all"?"":"&day=gte."+localYMD(new Date(Date.now()-Number(per)*864e5));
-  cloudDb("pot_bets?select=key,player,game,stat,side,map,line,odds,edge,stake,pp_line,pp_maps,result,profit,day,match,team,vs,start,at,tournament,mode,kind,is_ev"+since+"&order=day.desc&limit=50000")
-   .then(r=>{const L=(Array.isArray(r)?r:[]).filter(x=>!/[+&/]/.test(String(x.player||""))).map(potToBet);_SIMC[per]=L;setRows(L);})
+  const c=_SIMC[per];if(c&&!force){setRaw(c);return;}
+  setErr(null);if(!c)setRaw(null);
+  cloudDb("pot_bets?select=key,player,game,stat,side,map,line,odds,edge,stake,stake_pct,pp_line,pp_maps,result,profit,day,match,team,vs,start,at,tournament,mode,kind,is_ev&order=day.desc&limit=50000")
+   .then(r=>{const L=(Array.isArray(r)?r:[]).filter(x=>!/[+&/]/.test(String(x.player||"")));_SIMC[per]=L;setRaw(L);})
    .catch(e=>setErr(String(e.message||e)));
- },[per]);
- useEffect(()=>{load(false);try{localStorage.setItem("v8_sim_per",per);}catch(e){}},[per,load]);
+ },[]);
+ useEffect(()=>{load(false);},[load]);
  useEffect(()=>{const t=setInterval(()=>{if(!document.hidden)load(true);},180000);return()=>clearInterval(t);},[load]);
- // filtres de Mes Paris (états locaux à la Simulation)
- const [fGames,setFGames]=useState([]),[fBKs,setFBKs]=useState([]),[fStatus,setFStatus]=useState("All"),[fOverUnder,setFOverUnder]=useState("All"),[fMinOdds,setFMinOdds]=useState(""),[fMaxOdds,setFMaxOdds]=useState("");
- const [fMinStake,setFMinStake]=useState(""),[fMaxStake,setFMaxStake]=useState(""),[fMinPP,setFMinPP]=useState(""),[fMaxPP,setFMaxPP]=useState(""),[fTourneys,setFTourneys]=useState(()=>new Set()),[fPlayer,setFPlayer]=useState("");
- const [fMapFilter,setFMapFilter]=useState("all"),[fDuel,setFDuel]=useState(false),[fLive,setFLive]=useState(false),[fHeadshot,setFHeadshot]=useState(false),[fRole,setFRole]=useState("All"),[fLeague,setFLeague]=useState("All");
- const [fDateFrom,setFDateFrom]=useState(""),[fDateTo,setFDateTo]=useState(""),[sortByMap,setSortByMap]=useState(false);
+ const M=useMemo(()=>raw?simMoney(raw,cap,S,realBets,seen):{bets:[],bk:cap},[raw,cap,S,realBets,seen]);const rows=raw?M.bets:null;
  const L=Array.isArray(rows)?rows:[];
  const settledAll=useMemo(()=>L.filter(b=>b.status==="won"||b.status==="lost"),[L]);
  const settled=useMemo(()=>{if(!period)return settledAll;const t0=Date.now()-period*864e5;return settledAll.filter(b=>new Date(b.datetime).getTime()>=t0);},[settledAll,period]);
@@ -7136,7 +7207,6 @@ function SimulationTab({allPlayers={},onStats}){
  const won=settled.filter(b=>b.status==="won").length,pend=L.filter(b=>b.status==="pending").length;
  const pts=useMemo(()=>{const s=[...settled].sort((a,b)=>String(a.datetime||"").localeCompare(String(b.datetime||"")));const o=[{v:0,dt:""}];let r=0;s.forEach(b=>{r+=Number(b.profit)||0;o.push({v:r,dt:toDateKey(b.datetime)});});return o;},[settled]);
  const roi=staked?profit/staked*100:0,wr=settled.length?won/settled.length*100:0;
- const noop=()=>{};
  const C=({l,v,sub,c})=><div style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderRadius:16,padding:"12px 12px 11px",minWidth:0}}>
   <div style={{fontSize:10.5,color:"#9ca3af",fontWeight:700,letterSpacing:"1.5px"}}>{l}</div>
   <div style={{fontSize:21,fontWeight:900,color:c,letterSpacing:"-.5px",margin:"6px 0 4px",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",fontVariantNumeric:"tabular-nums"}}>{v}</div>
@@ -7144,18 +7214,18 @@ function SimulationTab({allPlayers={},onStats}){
  const pill=(on)=>({padding:"5px 12px",borderRadius:9,border:"1px solid "+(on?"rgba(167,139,250,.45)":"transparent"),background:on?"rgba(124,58,237,.18)":"transparent",color:on?"#c4b5fd":"#6b7280",fontSize:12.5,fontWeight:700,cursor:"pointer",fontFamily:"Inter,sans-serif"});
  return <div>
   <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
-   <div style={{display:"flex",gap:4,padding:3,background:"#111827",border:"1px solid #1F2937",borderRadius:12,flex:1,maxWidth:300}}>{[["apercu","Aperçu"],["paris","Paris"],["stats","Stats"]].map(([k,l])=><button key={k} onClick={()=>{if(k==="stats"){onStats&&onStats(rows||[]);return;}setTab(k);}} aria-pressed={tab===k} style={{flex:1,height:34,border:"none",borderRadius:9,background:tab===k?"#7c3aed":"transparent",color:tab===k?"#fff":"#9ca3af",fontWeight:800,fontSize:13.5,cursor:"pointer",fontFamily:"Inter,sans-serif"}}>{l}</button>)}</div>
-   <select value={per} onChange={e=>setPer(e.target.value)} aria-label="Période chargée" style={{marginLeft:"auto",height:34,padding:"0 10px",borderRadius:10,border:"1px solid rgba(255,255,255,.1)",background:"#0f1524",color:"#fff",fontWeight:700,fontSize:13}}>
-    <option value="7">7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option><option value="all">Tout</option></select>
+   <div style={{display:"flex",gap:4,padding:3,background:"#111827",border:"1px solid #1F2937",borderRadius:12,flex:1}}>{[["apercu","Aperçu"],["paris","Paris"],["stats","Stats"],["reglages","⚙"]].map(([k,l])=><button key={k} onClick={()=>{if(k==="stats"){onStats&&onStats(rows||[]);return;}setTab(k);}} aria-pressed={tab===k} aria-label={k==="reglages"?"Réglages Simulation":l} style={{flex:k==="reglages"?"0 0 44px":1,height:34,borderRadius:9,border:"none",background:tab===k?"#7c3aed":"transparent",color:tab===k?"#fff":"#9ca3af",fontWeight:800,fontSize:13.5,cursor:"pointer"}}>{l}</button>)}</div>
    <button onClick={()=>load(true)} aria-label="Recharger" style={{width:34,height:34,borderRadius:10,border:"1px solid rgba(255,255,255,.1)",background:"#0f1524",color:"#a78bfa",cursor:"pointer",fontSize:16}}>↻</button>
   </div>
+  {(S.units||S.compound)&&<div style={{fontSize:11.5,color:"#c4b5fd",fontWeight:700,margin:"-4px 2px 10px"}}>{S.units?"Affichage en unités (U)":""}{S.units&&S.compound?" · ":""}{S.compound?"Intérêt composé : bk "+Math.round(M.bk).toLocaleString("fr-CA")+" "+CUR+" → 1 U = "+(Math.round(M.bk)/100)+" "+CUR:""}</div>}
   {err&&<div style={{padding:12,borderRadius:12,background:"rgba(239,68,68,.12)",color:"#fca5a5",fontSize:13,marginBottom:10}}>Simulation indisponible : {err}</div>}
   {!rows&&!err&&<div style={{padding:"40px 0",textAlign:"center",color:"#6b7280",fontSize:13}}>Chargement…</div>}
+  {tab==="reglages"&&<SimSettings S={S} up={up} cap={cap}/>}
   {rows&&tab==="apercu"&&<div className="home-grid">
    <div style={{display:"flex",alignItems:"flex-end",justifyContent:"space-between",margin:"2px 0 12px"}}>
-    <div><div style={{fontSize:22,fontWeight:900,color:"#f3f4f6",letterSpacing:"-.6px"}}>Simulation</div><div style={{fontSize:11.5,color:"#6b7280",fontWeight:600}}>Paris fictifs du bot · EV+ dès 0,25</div></div>
+    <div><div style={{fontSize:22,fontWeight:900,color:"#f3f4f6",letterSpacing:"-.6px"}}>Simulation</div><div style={{fontSize:11.5,color:"#6b7280",fontWeight:600}}>Paris fictifs du bot · bk Saison 2027</div></div>
     <div style={{textAlign:"right"}}><div style={{fontSize:12,color:"#9ca3af",fontWeight:600}}>Profit net</div>
-     <div style={{fontSize:28,fontWeight:900,color:profit>=0?"#22C55E":"#EF4444",letterSpacing:"-1px",lineHeight:1.05}}>{fmtM(profit)}</div></div>
+     <div style={{fontSize:28,fontWeight:900,color:profit>=0?"#22C55E":"#EF4444",letterSpacing:"-1px",lineHeight:1.05}}>{fmtM(profit,U)}</div></div>
    </div>
    <div style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderRadius:20,padding:"12px 10px 8px",marginBottom:10}}>
     <BankrollChart points={pts} h={220}/>
@@ -7164,22 +7234,16 @@ function SimulationTab({allPlayers={},onStats}){
    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginBottom:12}}>
     <C l="PARIS" v={(settled.length+pend).toLocaleString("fr-CA")} sub={pend+" en cours"} c="#f3f4f6"/>
     <C l="RÉUSSITE" v={wr.toFixed(1)+"%"} sub={won+"-"+(settled.length-won)} c={wr>=55?"#22C55E":"#f3f4f6"}/>
-    <C l="ROI" v={(roi>=0?"+":"")+roi.toFixed(1)+"%"} sub={"Misé "+Math.round(staked).toLocaleString("fr-CA")+"$"} c={roi>=0?"#22C55E":"#EF4444"}/>
+    <C l="ROI" v={(roi>=0?"+":"")+roi.toFixed(1)+"%"} sub={"Misé "+Math.round(staked).toLocaleString("fr-CA")+(U==="U"?" U":" "+CUR)} c={roi>=0?"#22C55E":"#EF4444"}/>
    </div>
-   {(()=>{const all=[...L].filter(b=>b.status!=="pending").sort((a,b)=>String(b.datetime||"").localeCompare(String(a.datetime||"")));if(!all.length)return <div style={{padding:"24px 0",textAlign:"center",color:"#6b7280",fontSize:13}}>Aucun pari terminé sur cette période.</div>;
+   {(()=>{const all=[...L].filter(b=>b.status!=="pending").sort((a,b)=>String(b.datetime||"").localeCompare(String(a.datetime||"")));if(!all.length)return <div style={{padding:"24px 0",textAlign:"center",color:"#6b7280",fontSize:13}}>Aucun pari terminé.</div>;
     return <div><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",margin:"2px 2px 8px"}}><span style={{fontSize:12,color:"#9ca3af",fontWeight:800,letterSpacing:"1.5px"}}>PARIS RÉCENTS</span>
      <button onClick={()=>setTab("paris")} style={{fontSize:13,color:"#a78bfa",fontWeight:800,background:"none",border:"none",cursor:"pointer",padding:0}}>Voir tous ({all.length}) →</button></div>
-     <div className="stat-bloc">{all.slice(0,homeN).map(b=><BetRow key={b.id} bet={b}/>)}</div>
+     <div className="stat-bloc">{all.slice(0,homeN).map(b=><BetRow key={b.id} bet={b} unit={U} onOpen={setSel}/>)}</div>
      {all.length>homeN&&<button onClick={()=>setHomeN(n=>n+20)} style={{width:"100%",height:44,marginTop:10,borderRadius:12,border:"1px solid rgba(255,255,255,.1)",background:"transparent",color:"#9ca3af",fontWeight:700,fontSize:14,cursor:"pointer"}}>▾ Afficher plus ({all.length-homeN} paris)</button>}</div>;})()}
   </div>}
-  {rows&&tab==="paris"&&<MesParisView bets={L} setBets={noop} bookmakers={["Betby"]} bkPhotos={EMPTY_OBJ} updateStatus={noop} deleteBet={noop} duplicateBet={noop} openEdit={noop} splitBet={noop} showToast={noop}
-   fGames={fGames} setFGames={setFGames} fBKs={fBKs} setFBKs={setFBKs} fStatus={fStatus} setFStatus={setFStatus} fOverUnder={fOverUnder} setFOverUnder={setFOverUnder}
-   fMinOdds={fMinOdds} setFMinOdds={setFMinOdds} fMaxOdds={fMaxOdds} setFMaxOdds={setFMaxOdds} fMinStake={fMinStake} setFMinStake={setFMinStake} fMaxStake={fMaxStake} setFMaxStake={setFMaxStake}
-   fMinPP={fMinPP} setFMinPP={setFMinPP} fMaxPP={fMaxPP} setFMaxPP={setFMaxPP} fTourneys={fTourneys} setFTourneys={setFTourneys} fPlayer={fPlayer} setFPlayer={setFPlayer}
-   fMapFilter={fMapFilter} setFMapFilter={setFMapFilter} fDuel={fDuel} setFDuel={setFDuel} fLive={fLive} setFLive={setFLive} fHeadshot={fHeadshot} setFHeadshot={setFHeadshot}
-   fRole={fRole} setFRole={setFRole} fLeague={fLeague} setFLeague={setFLeague} fDateFrom={fDateFrom} setFDateFrom={setFDateFrom} fDateTo={fDateTo} setFDateTo={setFDateTo}
-   setView={noop} supaPushBets={noop} supaDeleteManyBets={noop} supaDeleteOneBet={noop} setDeletedBets={noop} BK_LOGOS={BK_LOGOS} calcProfit={calcProfit}
-   sortByMap={sortByMap} setSortByMap={setSortByMap} onMarkPush={noop} allPlayers={allPlayers} readOnly/>}
+  {rows&&tab==="paris"&&<SimParis bets={L} U={U} onOpen={setSel}/>}
+  {sel&&<SimBetSheet b={sel} all={L} U={U} onClose={()=>setSel(null)}/>}
  </div>;
 }
 
@@ -7289,11 +7353,11 @@ function stakePct(game,edge,odds,hs,perMap,ou,duel){const e=parseFloat(edge),o=p
 function stakeAdvice(bets,{game,hs,ou,edge,odds,bk=5000,perMap=null}){
  const p=stakePct(game,edge,odds,hs,perMap,ou);
  if(p!=null){const o=parseFloat(String(odds||"").replace(",","."));if(!p)return {stake:0,roi:null,n:0,label:o<1.57?"cote sous 1,57":"écart trop petit"};
-  return {stake:Math.round(bk*p/100*2)/2,roi:null,n:0,label:String(p).replace(".",",")+" % de "+Math.round(bk)+"$"};}
+  return {stake:Math.round(bk*p/100*2)/2,roi:null,n:0,label:String(p).replace(".",",")+" % de "+Math.round(bk)+CURS()};}
  return {stake:Math.round(bk/100),roi:null,n:0,label:"1 % (règle de base)"};}
 function AdviceChip({bets,game,hs,ou,edge,odds,bk,perMap,onPick,cur}){const a=useMemo(()=>stakeAdvice(bets,{game,hs,ou,edge,odds,bk,perMap}),[bets,game,hs,ou,edge,odds,bk,perMap]);const on=parseFloat(cur)===a.stake;
  return(<button type="button" onClick={()=>onPick(a.stake)} style={{width:"100%",display:"flex",alignItems:"center",gap:8,padding:"8px 10px",margin:"6px 0 8px",borderRadius:10,border:"1px solid "+(on?"rgba(34,197,94,.5)":"rgba(167,139,250,.35)"),background:on?"rgba(34,197,94,.1)":"rgba(124,58,237,.1)",color:"#e5e7eb",cursor:"pointer",fontFamily:"Inter,sans-serif",textAlign:"left"}}>
-  <b style={{fontSize:15,color:on?"#22C55E":"#c4b5fd"}}>{String(a.stake).replace(".",",")} $</b>
+  <b style={{fontSize:15,color:on?"#22C55E":"#c4b5fd"}}>{String(a.stake).replace(".",",")} {CUR}</b>
   <span style={{flex:1,fontSize:11.5,color:"#9ca3af"}}>{a.stake===0?"EV négatif : passe":"Mise conseillée"} · {a.label}{a.roi!=null?" · "+(a.ev?"EV ":"ROI ")+(a.roi>=0?"+":"")+a.roi.toFixed(1)+" % sur "+a.n:""}</span>
   <span style={{fontSize:11.5,fontWeight:800,color:on?"#22C55E":"#a78bfa"}}>{on?"✓":"Appliquer"}</span></button>);}
 // Solde estimé par bookmaker (dépôts − retraits − bloqué + profit des paris depuis le 1er dépôt)
@@ -7312,10 +7376,10 @@ function TaxAccount({deposits,setDeposits,profitUsd}){
  const add=()=>{const v=parseFloat(String(amt).replace(",","."));if(!v)return;setDeposits(p=>[...p,{id:Date.now(),date,amount:Math.round(v*100)/100}].sort((a,b)=>String(b.date).localeCompare(String(a.date))));setAmt("");};
  const pct=t.total>0?Math.min(100,saved/t.total*100):100;
  return(<div style={{marginBottom:8}}>
-  <SuiviHead n="wallet" color="#fbbf24" title="Compte impôt" sub={"Mis de côté "+f(saved)+" $ CA · "+(left>0?"reste "+f(left)+" $":"couvert ✓")} open={open} onClick={()=>setOpen(v=>!v)}/>
+  <SuiviHead n="wallet" color="#fbbf24" title="Compte impôt" sub={"Mis de côté "+f(saved)+" $ CA · "+(left>0?"reste "+f(left)+" "+CUR:"couvert ✓")} open={open} onClick={()=>setOpen(v=>!v)}/>
   {open&&<div style={SV_BODY}>
    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6,marginBottom:12}}>
-    {[["Impôt estimé",f(t.total)+" $","#fbbf24"],["Mis de côté",f(saved)+" $","#e5e7eb"],[left>0?"Reste":"D'avance",f(Math.abs(left))+" $",left>0?"#EF4444":"#22C55E"]].map(([l,v,c])=>(
+    {[["Impôt estimé",f(t.total)+" "+CUR,"#fbbf24"],["Mis de côté",f(saved)+" "+CUR,"#e5e7eb"],[left>0?"Reste":"D'avance",f(Math.abs(left))+" "+CUR,left>0?"#EF4444":"#22C55E"]].map(([l,v,c])=>(
      <div key={l} style={{padding:"10px 8px",borderRadius:10,background:"rgba(255,255,255,.03)",border:"1px solid rgba(255,255,255,.06)",textAlign:"center"}}>
       <div style={{fontSize:10.5,color:"#8b93a7",fontWeight:700}}>{l}</div>
       <div style={{fontSize:16,fontWeight:900,color:c,marginTop:2}}>{v}</div>
@@ -7331,7 +7395,7 @@ function TaxAccount({deposits,setDeposits,profitUsd}){
    {deposits.length===0?<div style={{fontSize:12.5,color:"#8b93a7",textAlign:"center",padding:8}}>Aucun dépôt.</div>:
     deposits.map(d=>(<div key={d.id} style={{display:"flex",alignItems:"center",gap:8,padding:"9px 4px",borderTop:"1px solid rgba(255,255,255,.06)"}}>
      <span style={{flex:1,fontSize:13,color:"#cbd5e1"}}>{new Date(d.date+"T12:00:00").toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"numeric"})}</span>
-     <span style={{fontSize:14,fontWeight:800,color:"#fbbf24"}}>{f(d.amount)} $</span>
+     <span style={{fontSize:14,fontWeight:800,color:"#fbbf24"}}>{f(d.amount)} {CUR}</span>
      {del===d.id
       ?<button onClick={()=>{setDeposits(p=>p.filter(x=>x.id!==d.id));setDel(null);}} style={{padding:"5px 9px",borderRadius:8,border:"none",background:"#EF4444",color:"#fff",fontSize:11.5,fontWeight:800,cursor:"pointer"}}>Supprimer</button>
       :<button onClick={()=>setDel(d.id)} aria-label="Supprimer le dépôt" style={{padding:"5px 8px",borderRadius:8,border:"1px solid rgba(239,68,68,.25)",background:"transparent",color:"#EF4444",fontSize:12,cursor:"pointer"}}>✕</button>}
@@ -10094,7 +10158,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  {view==="home"&&(
  <div className="view-enter home-grid" style={{paddingBottom:8,paddingTop:isTestActive?34:0}}>
  {bkOver.length>0&&<button className="h-ev" onClick={()=>{setView("players");setSuiviTab("reglages");}} style={{width:"100%",display:"flex",alignItems:"center",gap:10,margin:"6px 0 10px",padding:"11px 14px",borderRadius:14,border:"1px solid rgba(251,146,60,.5)",background:"rgba(251,146,60,.1)",color:"#fff",cursor:"pointer",fontFamily:"Inter,sans-serif",textAlign:"left"}}>
-  <Ic n="warn" s={18} c="#FB923C"/><span style={{flex:1,fontSize:13.5}}><b>Retire de l'argent</b>{bkOver.map(x=><span key={x.bk} style={{display:"block",fontSize:12.5,color:"#FED7AA"}}>{x.bk} : {Math.round(x.bal)} $ (plafond {bkCap} $) → retirer {Math.round(x.bal-bkCap)} $</span>)}</span></button>}
+  <Ic n="warn" s={18} c="#FB923C"/><span style={{flex:1,fontSize:13.5}}><b>Retire de l'argent</b>{bkOver.map(x=><span key={x.bk} style={{display:"block",fontSize:12.5,color:"#FED7AA"}}>{x.bk} : {Math.round(x.bal)} $ (plafond {bkCap} $) → retirer {Math.round(x.bal-bkCap)} {CUR}</span>)}</span></button>}
  {/* EN-TÊTE */}
  <div className="h-top" style={{display:"flex",alignItems:"center",justifyContent:"space-between",margin:"6px 0 14px",gap:10}}>
   <div>
@@ -10125,7 +10189,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
   return <div className="h-kpi" style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginBottom:10}}>
    <C l="PARIS" v={(homeSettled.length+pend).toLocaleString("fr-CA")} sub={pend+" en cours"} c="#f3f4f6"/>
    <C l="PROGRESSION" v={(progression>=0?"+":"")+(Math.abs(progression)>=100?Math.round(progression).toLocaleString("fr-CA"):progression.toFixed(1))+"%"} sub="depuis le début" c={progression>=0?"#22C55E":"#EF4444"}/>
-   <C l="ROI" v={(roi>=0?"+":"")+roi.toFixed(1)+"%"} sub={"Misé "+Math.round(st).toLocaleString("fr-CA")+"$"} c={roi>=0?"#22C55E":"#EF4444"}/>
+   <C l="ROI" v={(roi>=0?"+":"")+roi.toFixed(1)+"%"} sub={"Misé "+Math.round(st).toLocaleString("fr-CA")+CURS()} c={roi>=0?"#22C55E":"#EF4444"}/>
   </div>;})()}
 
  {/* BOUTONS */}
@@ -10475,7 +10539,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  <div style={{fontSize:12.5,fontWeight:isToday?800:500,color:isToday?"#C4B5FD":hasProfit?"#CBD5E1":textColor,lineHeight:1}}>{d}</div>
  {hasProfit&&(
  <div style={{fontSize:Math.abs(profit)>=100?12.5:14,fontWeight:700,color:isPositive?"#22C55E":"#EF4444",lineHeight:1,whiteSpace:"nowrap",letterSpacing:"-.4px"}}>
- {Math.abs(profit)>=1000?(profit/1000).toFixed(1)+"K $":Math.abs(profit)>=100?profit.toFixed(1)+"$":profit.toFixed(0)+" $"}
+ {Math.abs(profit)>=1000?(profit/1000).toFixed(1)+"K $":Math.abs(profit)>=100?profit.toFixed(1)+CURS():profit.toFixed(0)+" "+CUR}
  </div>
  )}
  {hasPending&&!hasProfit&&<div style={{width:5,height:5,borderRadius:"50%",background:"#3B82F6",margin:"4px auto 0"}}/>}
@@ -10518,7 +10582,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  <div style={{background:"#111827",border:"1px solid #1F2937",borderRadius:14,padding:"12px 14px",marginBottom:14}}>
  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
  <div style={{fontSize:13,fontWeight:700,color:"#E5E7EB"}}>{calSelected.split("-").reverse().join("/")} — {selectedDayBets.length} paris</div>
- {dp!==undefined&&<span style={{fontWeight:800,fontSize:14,color:dp>=0?"#22C55E":"#EF4444"}}>{dp>=0?"+":""}{dp.toFixed(2)}$</span>}
+ {dp!==undefined&&<span style={{fontWeight:800,fontSize:14,color:dp>=0?"#22C55E":"#EF4444"}}>{dp>=0?"+":""}{dp.toFixed(2)}{CURS()}</span>}
  </div>
  <div style={{background:"#0B1220",borderRadius:10,overflow:"hidden",border:"1px solid #1F2937"}}>
  {selectedDayBets.map(b=>(
@@ -10532,7 +10596,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  </div>
  <div style={{textAlign:"right"}}>
  <div style={{fontWeight:700,fontSize:13,color:b.status==="won"?"#22C55E":b.status==="lost"?"#EF4444":"#3B82F6"}}>
- {b.status==="pending"?"@"+b.odds:(b.profit>=0?"+":"")+(b.profit||0).toFixed(2)+"$"}
+ {b.status==="pending"?"@"+b.odds:(b.profit>=0?"+":"")+(b.profit||0).toFixed(2)+CURS()}
  </div>
  <div style={{fontSize:10,color:STATUS_CFG[b.status]?STATUS_CFG[b.status].color:"#9CA3AF"}}>{STATUS_CFG[b.status]?STATUS_CFG[b.status].label:b.status}</div>
  </div>
@@ -11004,10 +11068,10 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
    <div><div style={lab}>Mise ($)</div><div style={{background:"#0D0F1E",borderRadius:12,border:"1px solid rgba(255,255,255,0.06)",overflow:"hidden"}}><NumPad value={D.stake} onChange={v=>setD(f=>({...f,stake:v}))} placeholder="50" step="1"/></div></div>
   </div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(6,1fr)",gap:5,marginTop:8}}>{QUICK_STAKES.map(q=>{const on=D.stake===String(q);return(
-   <button key={q} onClick={()=>setD(f=>({...f,stake:String(q)}))} style={{height:32,borderRadius:9,border:"1px solid "+(on?OR:"rgba(255,255,255,.08)"),background:on?"rgba(124,58,237,.18)":"transparent",color:on?OR:"#9ca3af",fontSize:12,fontWeight:700,cursor:"pointer",padding:0}}>{q}$</button>);})}</div>
+   <button key={q} onClick={()=>setD(f=>({...f,stake:String(q)}))} style={{height:32,borderRadius:9,border:"1px solid "+(on?OR:"rgba(255,255,255,.08)"),background:on?"rgba(124,58,237,.18)":"transparent",color:on?OR:"#9ca3af",fontSize:12,fontWeight:700,cursor:"pointer",padding:0}}>{q}{CURS()}</button>);})}</div>
   {(()=>{const pw=D.winner?findPlayer(D[D.winner]):null;const g=(pw&&pw.game)||"CS2";const e=ecart==null?null:(D.winner==="player2"?-ecart:ecart);if(e==null||!D.odds||!D.winner)return null;const pc0=stakePct(g,e,D.odds,false,null,"",true);const pc=pc0?Math.round(Math.max(.5,e)*100)/100:0;const amt=Math.round(unitValue*(pc||0)*2)/2;
    return <button onClick={()=>pc&&setD(f=>({...f,stake:String(amt)}))} style={{width:"100%",marginTop:8,padding:"8px 10px",borderRadius:10,border:"1px solid "+(pc?"rgba(167,139,250,.35)":"rgba(239,68,68,.35)"),background:pc?"rgba(124,58,237,.1)":"rgba(239,68,68,.08)",color:pc?"#c4b5fd":"#FCA5A5",fontWeight:700,fontSize:12.5,cursor:pc?"pointer":"default",fontFamily:"Inter,sans-serif",textAlign:"left"}}>{pc?"Mise conseillée "+String(pc).replace(".",",")+" % = "+amt+"$ · Appliquer":"Edge ou cote insuffisant → passe"}</button>;})()}
-  {D.odds&&D.stake&&<div style={{display:"flex",justifyContent:"space-between",marginTop:10,fontSize:13,color:"#9ca3af"}}>Gain potentiel<b style={{color:"#22C55E"}}>+{(parseFloat(D.stake)*(parseFloat(D.odds)-1)||0).toFixed(2)}$</b></div>}
+  {D.odds&&D.stake&&<div style={{display:"flex",justifyContent:"space-between",marginTop:10,fontSize:13,color:"#9ca3af"}}>Gain potentiel<b style={{color:"#22C55E"}}>+{(parseFloat(D.stake)*(parseFloat(D.odds)-1)||0).toFixed(2)}{CURS()}</b></div>}
  </div>
  <div style={card}>
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
@@ -11259,7 +11323,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  </div>
  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}>
  <span style={{fontSize:9,color:"#4a5468",fontWeight:700,letterSpacing:0,textTransform:"none"}}>Mise rapide</span>
- <span style={{fontSize:10,color:AC,fontWeight:600}}>1u = {unitValue.toFixed(0)}$ · Palier {bkTier.toFixed(0)}$</span>
+ <span style={{fontSize:10,color:AC,fontWeight:600}}>1u = {unitValue.toFixed(0)}$ · Palier {bkTier.toFixed(0)}{CURS()}</span>
  </div>
  {form.bookmaker&&bkBal[form.bookmaker]&&bkBal[form.bookmaker].bal>bkCap&&<div style={{fontSize:12,color:"#FDBA74",fontWeight:700,margin:"-2px 0 8px"}}>⚠ {form.bookmaker} : solde estimé {Math.round(bkBal[form.bookmaker].bal)} $ — au-dessus de {bkCap} $, pense à retirer.</div>}
  <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:6,marginBottom:form.odds&&form.stake?9:0}}>
@@ -11271,7 +11335,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  <button key={u} onClick={()=>setForm(f=>({...f,stake:sStr}))}
  style={{height:52,borderRadius:12,border:"1px solid "+(isActive?AC:"rgba(255,255,255,.09)"),background:isActive?AC+"26":"rgba(255,255,255,.03)",color:isActive?"#fff":"#8892a4",cursor:"pointer",fontFamily:"Inter,sans-serif",boxShadow:isActive?"0 0 16px "+AC+"33":"none",transition:"all .15s",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:2}}>
  <span style={{fontSize:13,fontWeight:isActive?800:600,letterSpacing:"-.3px"}}>{u}u</span>
- <span style={{fontSize:11,fontWeight:500,color:isActive?"#fff":"#5a6478",opacity:isActive?.8:1}}>{sStr}$</span>
+ <span style={{fontSize:11,fontWeight:500,color:isActive?"#fff":"#5a6478",opacity:isActive?.8:1}}>{sStr}{CURS()}</span>
  </button>
  );
  })}
@@ -11279,7 +11343,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  {form.odds&&form.stake&&(
  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",paddingTop:9,borderTop:"1px solid rgba(255,255,255,0.04)"}}>
  <span style={{fontSize:11,color:"#5a6478",fontWeight:500}}>Gain potentiel</span>
- <span style={{fontSize:16,fontWeight:700,color:"#22C55E"}}>+{(parseFloat(form.stake||0)*(parseFloat(form.odds||1)-1)).toFixed(2)}$</span>
+ <span style={{fontSize:16,fontWeight:700,color:"#22C55E"}}>+{(parseFloat(form.stake||0)*(parseFloat(form.odds||1)-1)).toFixed(2)}{CURS()}</span>
  </div>
  )}
  </div>
@@ -11676,14 +11740,14 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  <span style={{width:1,height:26,background:"rgba(255,255,255,.06)",flexShrink:0}}/>
  <div style={{display:"flex",flexDirection:"column",gap:2}}>
  <span style={{fontSize:10,color:"#5a6a82",fontWeight:600,letterSpacing:.5}}>Mise</span>
- <span style={{fontSize:14,fontWeight:700,color:"#e4eaf6"}}>{form.stake}$</span>
+ <span style={{fontSize:14,fontWeight:700,color:"#e4eaf6"}}>{form.stake}{CURS()}</span>
  </div>
  {form.bookmaker&&(BK_LOGOS[form.bookmaker]||bkPhotos[form.bookmaker])&&<><span style={{width:1,height:26,background:"rgba(255,255,255,.06)",flexShrink:0}}/><img src={BK_LOGOS[form.bookmaker]||bkPhotos[form.bookmaker]} alt={form.bookmaker} style={{width:24,height:24,objectFit:"contain",borderRadius:6,alignSelf:"center"}}/></>}
  </div>
  {gain&&(
  <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:2}}>
  <span style={{fontSize:10,color:"#5a6a82",fontWeight:600,letterSpacing:.5}}>Gain potentiel</span>
- <span style={{fontSize:17,fontWeight:800,color:"#22C55E",textShadow:"0 0 12px rgba(34,197,94,.3)"}}>+{gain}$</span>
+ <span style={{fontSize:17,fontWeight:800,color:"#22C55E",textShadow:"0 0 12px rgba(34,197,94,.3)"}}>+{gain}{CURS()}</span>
  </div>
  )}
  </div>
@@ -12009,7 +12073,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  </div>);
  })()}
 
- {statsTab==="sim"&&!simMode&&<SimulationTab allPlayers={allPlayers} onStats={L=>{setStatsSim(L);setStatsMonth("");setStatsTab("apercu");try{window.scrollTo(0,0);}catch(e){}}}
+ {statsTab==="sim"&&!simMode&&<SimulationTab allPlayers={allPlayers} cap={(bkrolls[0]&&Number(bkrolls[0].start))||1000} realBets={bets} onStats={L=>{setStatsSim(L);setStatsMonth("");setStatsTab("apercu");try{window.scrollTo(0,0);}catch(e){}}}
   onTour={(g,name,target,opts)=>{const G=GNORM(g)||g;let t=target;
    if(!t){t=(opts&&opts.name)||name;setSavedTourneys(p=>({...p,[G]:[...new Set([...((p||{})[G]||[]),t])]}));
     if(opts&&opts.logo){(async()=>{let u=opts.logo;try{if(u.startsWith("data:")){const bl=await (await fetch(u)).blob();u=await supaUploadPhoto(new File([bl],"logo.png",{type:bl.type||"image/png"}),"tourneys");}else if(u.startsWith("http")&&!u.includes("/storage/v1/object/public/"))u=await supaUploadPhotoFromUrl(u,"tourneys");}catch(e){}
@@ -12062,7 +12126,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
     <div style={{margin:"14px -4px 0"}}>{pts.length>=3?(statsChartMode==="line"?<BankrollChart points={pts} h={230}/>:<>
      <div style={{display:"flex",gap:4,marginBottom:8}}>{[["day","1J"],["week","1S"],["month","1M"]].map(([k,l])=><button key={k} onClick={()=>setCandleTF(k)} style={{padding:"3px 10px",borderRadius:6,border:"1px solid "+(candleTF===k?"rgba(167,139,250,.4)":"rgba(255,255,255,.07)"),background:candleTF===k?"rgba(124,58,237,.15)":"transparent",color:candleTF===k?"#c4b5fd":"#6b7280",fontSize:11.5,fontWeight:700,cursor:"pointer"}}>{l}</button>)}</div>
      <CandleChart points={pts} h={230} tf={candleTF}/></>):<div style={{color:"#6b7280",fontSize:12,padding:20,textAlign:"center"}}>Pas assez de paris pour le graphique</div>}</div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(4,auto)",justifyContent:"space-between",gap:8,borderTop:"1px solid rgba(255,255,255,.07)",marginTop:10,paddingTop:12}}>{mini("PARIS",T.n.toLocaleString("fr-CA"))}{mini("RÉUSSITE",Math.round(T.wr)+"%",T.wr>=55?"#22C55E":T.wr<50?"#EF4444":null)}{mini("MISÉ",Math.round(T.st).toLocaleString("fr-CA")+" $")}{mini("ROI",f2(T.roi),col(T.roi))}</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(4,auto)",justifyContent:"space-between",gap:8,borderTop:"1px solid rgba(255,255,255,.07)",marginTop:10,paddingTop:12}}>{mini("PARIS",T.n.toLocaleString("fr-CA"))}{mini("RÉUSSITE",Math.round(T.wr)+"%",T.wr>=55?"#22C55E":T.wr<50?"#EF4444":null)}{mini("MISÉ",Math.round(T.st).toLocaleString("fr-CA")+" "+CUR)}{mini("ROI",f2(T.roi),col(T.roi))}</div>
    </div>
    {(()=>{const srt=S.filter(b=>b.status==="won"||b.status==="lost").sort((x,y)=>String(x.datetime||"").localeCompare(String(y.datetime||"")));if(srt.length<5)return null;
     const last=srt.slice(-20);let cur=0,curW=null;for(let i=srt.length-1;i>=0;i--){const w=srt[i].status==="won";if(curW===null){curW=w;cur=1;}else if(w===curW)cur++;else break;}
@@ -12079,9 +12143,9 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
       {tile("PIRE SÉRIE",bl+" P","#EF4444")}
       {tile("7 JOURS",d7.n?fmtM(d7.p):"—",d7.n?col(d7.p):"#6b7280",d7.n?d7.n+" paris · "+Math.round(d7.wr)+"%":null)}
       {tile("30 JOURS",d30.n?fmtM(d30.p):"—",d30.n?col(d30.p):"#6b7280",d30.n?d30.n+" paris · "+Math.round(d30.wr)+"%":null)}
-      {tile("DRAWDOWN",dd>0?"−"+Math.round(dd).toLocaleString("fr-CA")+"$":"0$",dd>0?"#F59E0B":"#eef1f7")}
+      {tile("DRAWDOWN",dd>0?"−"+Math.round(dd).toLocaleString("fr-CA")+CURS():"0"+CURS(),dd>0?"#F59E0B":"#eef1f7")}
       {tile("COTE MOY.","@"+avgO.toFixed(2))}
-      {tile("MISE MOY.",Math.round(T.st/T.n).toLocaleString("fr-CA")+"$")}
+      {tile("MISE MOY.",Math.round(T.st/T.n).toLocaleString("fr-CA")+CURS())}
       {tile("PROFIT/PARI",fmtM(T.p/T.n),col(T.p))}
      </div></div></>;})()}
    {ouA.length>0&&<>{H("OVER / UNDER")}<div style={{display:"grid",gridTemplateColumns:"repeat("+ouA.length+",minmax(0,1fr))",gap:8}}>{ouA.map(([k,a])=><OU key={k} side={k} a={a}/>)}</div></>}
@@ -12168,7 +12232,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  <span style={{fontSize:11,fontWeight:700,color:roiColor(s.roi),textAlign:"center"}}>{s.wr}%</span>
  <span style={{fontSize:11,fontWeight:700,color:roiColor(s.roi),textAlign:"center"}}>{fmt(s.roi,"%")}</span>
  <span style={{fontSize:11,fontWeight:800,color:roiColor(s.ev),textAlign:"center"}}>{fmt(s.ev,"%")}</span>
- <span style={{fontSize:11,color:"#cbd5e1",textAlign:"center"}}>{s.avgStake}$</span>
+ <span style={{fontSize:11,color:"#cbd5e1",textAlign:"center"}}>{s.avgStake}{CURS()}</span>
  <div style={{display:"flex",justifyContent:"flex-end"}}><FmtProfit v={s.profit}/></div>
  </div>
  );
@@ -12251,7 +12315,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  <span style={{fontSize:11,fontWeight:700,color:roiColor(s.roi),textAlign:"center"}}>{s.wr}%</span>
  <span style={{fontSize:11,fontWeight:700,color:roiColor(s.roi),textAlign:"center"}}>{fmt(s.roi,"%")}</span>
  <span style={{fontSize:11,fontWeight:800,color:roiColor(s.ev),textAlign:"center"}}>{fmt(s.ev,"%")}</span>
- <span style={{fontSize:11,color:"#cbd5e1",textAlign:"center"}}>{s.avgStake}$</span>
+ <span style={{fontSize:11,color:"#cbd5e1",textAlign:"center"}}>{s.avgStake}{CURS()}</span>
  <div style={{display:"flex",justifyContent:"flex-end"}}><FmtProfit v={s.profit} fontSize={12}/></div>
  <span style={{fontSize:11,color:"#4a5a6e",textAlign:"center"}}>{(ppBetsDrill&&ppBetsDrill.key)===l.ou+l.bkLine+l.ppLine?<Ic n="up" s={10}/>:<Ic n="down" s={10}/>}</span>
  </div>
@@ -12278,7 +12342,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  <span style={{fontSize:11,fontWeight:700,color:"#7a9cbd"}}>@{b.odds}</span>
  {(bkLogo||b.bookmaker)&&<span style={{color:"#3a4e62",margin:"0 5px",fontSize:11}}>·</span>}
  {bkLogo?<img src={bkLogo} alt={b.bookmaker} style={{width:14,height:14,borderRadius:3,objectFit:"cover"}}/>:<span style={{fontSize:11,color:"#7a9cbd"}}>{b.bookmaker}</span>}
- {b.stake&&<><span style={{color:"#3a4e62",margin:"0 5px",fontSize:11}}>·</span><span style={{fontSize:11,color:"#7a9cbd"}}>{b.stake}$</span></>}
+ {b.stake&&<><span style={{color:"#3a4e62",margin:"0 5px",fontSize:11}}>·</span><span style={{fontSize:11,color:"#7a9cbd"}}>{b.stake}{CURS()}</span></>}
  {b.tournament&&(()=>{const tl=_GLOBAL_MEDIA_STORE&&_GLOBAL_MEDIA_STORE["tourney_"+(b.game||"")+"_"+b.tournament];return <><span style={{color:"#3a4e62",margin:"0 5px",fontSize:11}}>·</span>{tl?<img src={tl.replace('__FAILED__','')} alt={b.tournament} style={{width:14,height:14,objectFit:"contain",borderRadius:2,verticalAlign:"middle"}} onError={e=>e.target.style.display="none"}/>:null}<span style={{fontSize:11,color:"#7a9cbd",marginLeft:tl?3:0}}>{b.tournament.split(" ")[0]}</span></>;})()}
  </div>
  </div>
@@ -12392,7 +12456,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  <div style={{display:"flex",alignItems:"center",gap:0}}>
  <span style={{fontSize:11,color:"#7a9cbd"}}>@{b.odds}</span>
  {bkLogo?<><span style={{color:"#3a4e62",margin:"0 4px",fontSize:11}}>·</span><img src={bkLogo} alt={b.bookmaker} style={{width:12,height:12,borderRadius:3,objectFit:"cover"}}/></>:b.bookmaker?<span style={{color:"#3a4e62",margin:"0 4px",fontSize:11}}>·</span>:null}
- {b.stake&&<><span style={{color:"#3a4e62",margin:"0 4px",fontSize:11}}>·</span><span style={{fontSize:11,color:"#7a9cbd"}}>{b.stake}$</span></>}
+ {b.stake&&<><span style={{color:"#3a4e62",margin:"0 4px",fontSize:11}}>·</span><span style={{fontSize:11,color:"#7a9cbd"}}>{b.stake}{CURS()}</span></>}
  {b.datetime&&<><span style={{color:"#3a4e62",margin:"0 4px",fontSize:11}}>·</span><span style={{fontSize:10.5,color:"#3a4a5e"}}>{String(b.datetime).slice(5,10)}</span></>}
  </div>
  </div>
@@ -13267,7 +13331,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  </div>
  <span style={{fontSize:11,color:"#6B7280",minWidth:36,textAlign:"right"}}>{r.n}p</span>
  <span style={{fontSize:12,fontWeight:700,color:wrc(r.wr),minWidth:44,textAlign:"right"}}>{r.wr.toFixed(0)}%</span>
- <span style={{fontSize:13,fontWeight:800,color:"#EF4444",minWidth:66,textAlign:"right"}}>{(r.profit||0).toFixed(0)}$</span>
+ <span style={{fontSize:13,fontWeight:800,color:"#EF4444",minWidth:66,textAlign:"right"}}>{(r.profit||0).toFixed(0)}{CURS()}</span>
  </div>
  ))}
  </div>
@@ -13686,7 +13750,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
        <div style={{display:"flex",alignItems:"center",whiteSpace:"nowrap",overflow:"hidden",fontSize:12,fontWeight:700,color:"#7a9cbd"}}>
         {(()=>{const p=evOddsFrom(a);return p!=null?<span style={{color:"#6b7280",textDecoration:"line-through",marginRight:4}}>{p.toFixed(2)}</span>:null;})()}<span style={{color:evOddsFrom(a)!=null?"#FBBF24":undefined}}>@{Number(a.book_odds).toFixed(2)}</span><span style={{color:"#5a6e84",margin:"0 4px"}}>·</span>
         <img src={_B64_PP_LOGO_B64} alt="PP" style={{width:12,height:12,borderRadius:2,marginRight:4}}/><span style={{color:"rgba(167,139,250,.95)"}}>+{a.edge}</span>
-        {(()=>{const s0=stakeAdvice(bets,{game:a.game,hs,ou:a.side==="over"?"Over":"Under",edge:a.edge,odds:a.book_odds,bk:unitValue*100,perMap:evPerMap(a)}).stake;const s=s0?Math.round(unitValue*(Math.max(.5,Number(a.edge)||0)+(hs?.25:0))*2)/2:0;return s?<><span style={{color:"#5a6e84",margin:"0 4px"}}>·</span><span title="Mise conseillée" style={{color:"#93c5fd"}}>{s}$</span></>:null;})()}
+        {(()=>{const s0=stakeAdvice(bets,{game:a.game,hs,ou:a.side==="over"?"Over":"Under",edge:a.edge,odds:a.book_odds,bk:unitValue*100,perMap:evPerMap(a)}).stake;const s=s0?Math.round(unitValue*(Math.max(.5,Number(a.edge)||0)+(hs?.25:0))*2)/2:0;return s?<><span style={{color:"#5a6e84",margin:"0 4px"}}>·</span><span title="Mise conseillée" style={{color:"#93c5fd"}}>{s}{CURS()}</span></>:null;})()}
         <span style={{color:"#5a6e84",margin:"0 4px"}}>·</span>{(()=>{const [t1,t2]=evTeams(a);const T=t=>{const u=evLogo(t,a.game);return u?<img src={u} alt={t} title={t} style={{width:16,height:16,objectFit:"contain",borderRadius:3,flexShrink:0}} onError={e=>{e.target.replaceWith(document.createTextNode(teamAbbr(t)));}}/>:<span style={{color:"#9ca3af"}}>{teamAbbr(t)}</span>;};
          return <span onClick={e=>{e.stopPropagation();goBoard(a);}} title="Voir le board du match" style={{display:"inline-flex",alignItems:"center",gap:4,flexShrink:0,cursor:"pointer",padding:"1px 4px",margin:"-1px -4px",borderRadius:6}}>{T(t1)}<span style={{color:"#5a6e84",fontSize:10.5}}>vs</span>{t2?T(t2):null}{a.start?(()=>{const t=new Date(/^\d+$/.test(String(a.start))?Number(a.start)*(Number(a.start)<1e12?1000:1):a.start).getTime();const lv=/^Map (3|4|5|4\+5)$/.test(String(a.pp_maps||""));return lv?<span style={{marginLeft:4,fontSize:9.5,fontWeight:900,color:"#fff",background:"#ef4444",padding:"2px 5px",borderRadius:4,letterSpacing:.4}}>LIVE</span>:<span style={{color:"#5a6e84",marginLeft:3}}>{hhmm(a.start)}</span>;})():null}</span>;})()}
        </div>
@@ -13749,7 +13813,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
      {quickUnits.map(u=><button key={u} onClick={()=>setEvQuick(q=>({...q,stake:String(Math.round(unitValue*u*100)/100)}))} style={{flex:1,height:42,borderRadius:10,border:"1px solid #1F2937",background:"transparent",color:"#cbd5e1",fontWeight:800,fontSize:13,cursor:"pointer"}}>{u}u</button>)}
     </div>
     <button disabled={!ok} onClick={()=>{M.forEach((a,i)=>evToBet(a,evQuick.bk,evQuick.stake,a.book_odds,"Map "+(a.map||1),i,true));showToast(M.length+" paris ajoutés · "+evQuick.bk,"#22C55E");setEvQuick(null);setEvSel(null);}}
-     style={{width:"100%",marginTop:14,height:52,borderRadius:14,border:"none",background:ok?"linear-gradient(135deg,#22C55E,#16a34a)":"rgba(255,255,255,.06)",color:ok?"#05231A":"#6b7280",fontWeight:900,fontSize:16,cursor:ok?"pointer":"default"}}>{ok?"Ajouter "+M.length+" bets · "+evQuick.stake+"$ chacun · total "+(Math.round(parseFloat(evQuick.stake)*M.length*100)/100)+"$":"Choisis bookmaker et mise"}</button>
+     style={{width:"100%",marginTop:14,height:52,borderRadius:14,border:"none",background:ok?"linear-gradient(135deg,#22C55E,#16a34a)":"rgba(255,255,255,.06)",color:ok?"#05231A":"#6b7280",fontWeight:900,fontSize:16,cursor:ok?"pointer":"default"}}>{ok?"Ajouter "+M.length+" bets · "+evQuick.stake+"$ chacun · total "+(Math.round(parseFloat(evQuick.stake)*M.length*100)/100)+CURS():"Choisis bookmaker et mise"}</button>
    </div></div>;})()}
  {evQuick&&!evQuick.multi&&(()=>{const a=evQuick.a;const hs=a.stat==="headshots";const W=hs?"Headshots":"Kills";const st=parseFloat(evQuick.stake);const ok=evQuick.bk&&st>0;
   const G=({"League of Legends":"LoL","Dota 2":"Dota2"})[a.game]||a.game;const [t1,t2]=evTeams(a);
@@ -13798,10 +13862,10 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
      <input inputMode="decimal" aria-label="Mise" value={evQuick.stake} onChange={e=>setEvQuick(q=>({...q,stake:e.target.value}))} placeholder="0" style={{...F,flex:1,minWidth:0,border:"none",outline:"none",background:"transparent",color:"#f3f4f6",fontSize:20,fontWeight:600}}/>
      <span style={{color:muted,fontSize:15}}>$</span>
     </div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:8,marginTop:8}}>{[...new Set(quickUnits.map(u=>Math.round(unitValue*u)))].slice(0,4).map(n=>{const on=evQuick.stake===String(n);return <button key={n} onClick={()=>setEvQuick(q=>({...q,stake:String(n)}))} style={{...F,height:36,borderRadius:10,border:"1px solid "+(on?"#f3f4f6":line),background:on?"rgba(255,255,255,.06)":"transparent",color:on?"#f3f4f6":"#c5cad3",fontSize:13,fontWeight:500,cursor:"pointer"}}>{n} $</button>;})}</div>
-    <div style={{display:"flex",justifyContent:"space-between",marginTop:14,fontSize:13,color:muted}}><span>Gain potentiel</span><span style={{color:gain?"#f3f4f6":muted,fontWeight:600}}>{gain?"+"+gain.toFixed(2)+" $":"—"}</span></div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(4,minmax(0,1fr))",gap:8,marginTop:8}}>{[...new Set(quickUnits.map(u=>Math.round(unitValue*u)))].slice(0,4).map(n=>{const on=evQuick.stake===String(n);return <button key={n} onClick={()=>setEvQuick(q=>({...q,stake:String(n)}))} style={{...F,height:36,borderRadius:10,border:"1px solid "+(on?"#f3f4f6":line),background:on?"rgba(255,255,255,.06)":"transparent",color:on?"#f3f4f6":"#c5cad3",fontSize:13,fontWeight:500,cursor:"pointer"}}>{n} {CUR}</button>;})}</div>
+    <div style={{display:"flex",justifyContent:"space-between",marginTop:14,fontSize:13,color:muted}}><span>Gain potentiel</span><span style={{color:gain?"#f3f4f6":muted,fontWeight:600}}>{gain?"+"+gain.toFixed(2)+" "+CUR:"—"}</span></div>
     <button disabled={!ok} onClick={()=>{evToBet(a,evQuick.bk,evQuick.stake,a.book_odds,"Map "+(a.map||1));setEvQuick(null);}} style={{...F,width:"100%",marginTop:14,height:52,borderRadius:12,border:"none",background:ok?"#22c55e":"rgba(255,255,255,.06)",color:ok?"#052e14":"#6b7280",fontWeight:600,fontSize:15.5,cursor:ok?"pointer":"default"}}>
-     {ok?"Ajouter le pari · "+evQuick.stake+" $":"Choisis un bookmaker et une mise"}</button>
+     {ok?"Ajouter le pari · "+evQuick.stake+" "+CUR:"Choisis un bookmaker et une mise"}</button>
     <button onClick={()=>{const x=evQuick.a;setEvQuick(null);evOpenAdd(x);}} style={{...F,width:"100%",marginTop:8,height:40,border:"none",background:"transparent",color:muted,fontSize:13,fontWeight:500,cursor:"pointer"}}>Modifier les détails</button>
    </div></div>;})()}
 
@@ -14039,7 +14103,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  <button onClick={()=>{let m=calMonth-1,y=calYear;if(m<0){m=11;y--;}setCalMonth(m);setCalYear(y);setCalSelected(null);}} style={{background:"none",border:"1px solid #1F2937",borderRadius:7,padding:"6px 12px",color:"#94A3B8",cursor:"pointer",fontFamily:"Inter,sans-serif",fontSize:14,fontWeight:700}}>Prev</button>
  <div style={{textAlign:"center"}}>
  <div style={{fontSize:15,fontWeight:700}}>{FR_MONTHS[calMonth]} {calYear}</div>
- <div style={{fontSize:11,color:monthProfit>=0?"#22C55E":"#EF4444",fontWeight:600}}>{monthProfit>=0?"+":""}{monthProfit.toFixed(2)}$</div>
+ <div style={{fontSize:11,color:monthProfit>=0?"#22C55E":"#EF4444",fontWeight:600}}>{monthProfit>=0?"+":""}{monthProfit.toFixed(2)}{CURS()}</div>
  </div>
  <button onClick={()=>{let m=calMonth+1,y=calYear;if(m>11){m=0;y++;}setCalMonth(m);setCalYear(y);setCalSelected(null);}} style={{background:"none",border:"1px solid #1F2937",borderRadius:7,padding:"6px 12px",color:"#94A3B8",cursor:"pointer",fontFamily:"Inter,sans-serif",fontSize:14,fontWeight:700}}>Suiv</button>
  </div>
@@ -14072,7 +14136,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  cells.push(
  <div key={dk} className={"cal-cell"+(isToday?" today":"")+(isSel?" selected":"")} onClick={()=>setCalSelected(isSel?null:dk)}>
  <div style={{fontSize:16,fontWeight:isToday?800:600,color:isToday?"#22C55E":(hasSettled||pending)?"#E5E7EB":"#6B7280"}}>{d}</div>
- {hasSettled&&<div style={{fontSize:9,fontWeight:700,color:profit>=0?"#22C55E":"#EF4444",lineHeight:1,marginTop:1}}>{profit>=0?"+":""}{profit>=1000?(profit/1000).toFixed(1)+"k":profit.toFixed(0)}$</div>}
+ {hasSettled&&<div style={{fontSize:9,fontWeight:700,color:profit>=0?"#22C55E":"#EF4444",lineHeight:1,marginTop:1}}>{profit>=0?"+":""}{profit>=1000?(profit/1000).toFixed(1)+"k":profit.toFixed(0)}{CURS()}</div>}
  {pending>0&&!hasSettled&&<div style={{width:4,height:4,borderRadius:"50%",background:"#3B82F6",marginTop:1}}/>}
  </div>
  );
@@ -14087,7 +14151,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  <div>
  <div style={{fontSize:12,color:"#9CA3AF",marginBottom:8}}>
  {calSelected.split("-").reverse().join("/")} - {selectedDayBets.length} pari{selectedDayBets.length!==1?"s":""}
- {dp!==undefined&&<span style={{marginLeft:8,fontWeight:700,color:dp>=0?"#22C55E":"#EF4444"}}>{dp>=0?"+":""}{dp.toFixed(2)}$</span>}
+ {dp!==undefined&&<span style={{marginLeft:8,fontWeight:700,color:dp>=0?"#22C55E":"#EF4444"}}>{dp>=0?"+":""}{dp.toFixed(2)}{CURS()}</span>}
  </div>
  <div className="stat-bloc">
  {selectedDayBets.map(b=>(
@@ -14101,7 +14165,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  </div>
  <div style={{textAlign:"right"}}>
  <div style={{fontWeight:700,fontSize:13,color:b.status==="won"?"#22C55E":b.status==="lost"?"#EF4444":"#3B82F6"}}>
- {b.status==="pending"?"@"+b.odds:(b.profit>=0?"+":"")+(b.profit||0).toFixed(2)+"$"}
+ {b.status==="pending"?"@"+b.odds:(b.profit>=0?"+":"")+(b.profit||0).toFixed(2)+CURS()}
  </div>
  <div style={{fontSize:10,color:STATUS_CFG[b.status]?STATUS_CFG[b.status].color:"#9CA3AF"}}>{STATUS_CFG[b.status]?STATUS_CFG[b.status].label:b.status}</div>
  </div>
@@ -14263,7 +14327,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
    if(e.i===-1){bk=e.bookmaker;bo=od;main=st;}else sps[e.i]={bookmaker:e.bookmaker,stake:st,odds:od};
    const tot=main+sps.reduce((t,x)=>t+x.stake,0);const nb={...splitModal,bookmaker:bk,odds:bo,stake:tot,splits:sps};
    nb.profit=nb.status==="void"?0:betProfit(nb);nb.updatedAt=Date.now();
-   setBets(b=>b.map(x=>String(x.id)===String(nb.id)?nb:x));setSplitModal(nb);setLegEdit(null);showToast(e.bookmaker+" modifié · Total "+tot.toFixed(0)+"$","#A78BFA");};
+   setBets(b=>b.map(x=>String(x.id)===String(nb.id)?nb:x));setSplitModal(nb);setLegEdit(null);showToast(e.bookmaker+" modifié · Total "+tot.toFixed(0)+CURS(),"#A78BFA");};
   const del=i=>{const sps=sp0.filter((_,k)=>k!==i);const nb={...splitModal,splits:sps,stake:mainSt+sps.reduce((t,x)=>t+x.stake,0)};nb.profit=nb.status==="void"?0:betProfit(nb);nb.updatedAt=Date.now();
    setBets(b=>b.map(x=>String(x.id)===String(nb.id)?nb:x));setSplitModal(nb);setLegEdit(null);showToast(sp0[i].bookmaker+" retiré","#A78BFA");};
   const inp={height:36,borderRadius:8,border:"1px solid #1F2937",background:"#0B1220",color:"#fff",fontSize:13,padding:"0 8px",boxSizing:"border-box",width:"100%",fontFamily:"Inter,sans-serif"};
@@ -14280,7 +14344,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
     <span style={{color:"#E5E7EB",fontWeight:600}}>{Number(l.stake).toFixed(0)}$ <span style={{color:"#6B7280"}}>@{l.odds}</span></span></button>);})()}
  <div style={{borderTop:"1px solid #1F2937",paddingTop:6,marginTop:2,display:"flex",justifyContent:"space-between",fontSize:12,fontWeight:700}}>
  <span style={{color:"#6B7280"}}>Total</span>
- <span style={{color:"#A78BFA"}}>{splitModal.stake}$</span>
+ <span style={{color:"#A78BFA"}}>{splitModal.stake}{CURS()}</span>
  </div>
  </div>
  </div>
@@ -14335,8 +14399,8 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  {valid.map(({unit,add})=>(
  <button key={unit} onClick={()=>setSplitForm(f=>({...f,stake:String(add)}))}
  style={{flex:"1 1 auto",padding:"8px 4px",borderRadius:10,border:"1.5px solid "+(splitForm.stake===String(add)?"#A78BFA":"#1F2937"),background:splitForm.stake===String(add)?"rgba(124,58,237,0.12)":"rgba(255,255,255,0.03)",cursor:"pointer",fontFamily:"Inter,sans-serif",textAlign:"center",transition:"all .15s"}}>
- <div style={{fontSize:12,fontWeight:700,color:splitForm.stake===String(add)?"#A78BFA":"#E5E7EB"}}>{add}$</div>
- <div style={{fontSize:9,color:"#6B7280",marginTop:1}}>→{unit}$</div>
+ <div style={{fontSize:12,fontWeight:700,color:splitForm.stake===String(add)?"#A78BFA":"#E5E7EB"}}>{add}{CURS()}</div>
+ <div style={{fontSize:9,color:"#6B7280",marginTop:1}}>→{unit}{CURS()}</div>
  </button>
  ))}
  </div>
@@ -14344,7 +14408,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  })()}
 
  {splitForm.stake&&<div style={{fontSize:12,color:"#6B7280",textAlign:"center"}}>
- Total → <span style={{color:"#A78BFA",fontWeight:800,fontSize:14}}>{(splitModal.stake+parseFloat(splitForm.stake||0)).toFixed(0)}$</span>
+ Total → <span style={{color:"#A78BFA",fontWeight:800,fontSize:14}}>{(splitModal.stake+parseFloat(splitForm.stake||0)).toFixed(0)}{CURS()}</span>
  </div>}
 
  {/* Boutons */}
@@ -14371,7 +14435,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  }
  const newProfit=betProfit({...splitModal,splits:newSplits},splitModal.status,newTotalStake,splitModal.odds);
  setBets(b=>b.map(bet=>String(bet.id)===String(splitModal.id)?{...bet,stake:newTotalStake,splits:newSplits,profit:newProfit,updatedAt:Date.now()}:bet));
- showToast(splitForm.bookmaker+" "+addStake+"$ · Total "+newTotalStake.toFixed(0)+"$","#A78BFA");
+ showToast(splitForm.bookmaker+" "+addStake+"$ · Total "+newTotalStake.toFixed(0)+CURS(),"#A78BFA");
  setSplitModal(null);keepScroll();
  }}
  style={{padding:"13px",background:splitForm.bookmaker&&splitForm.stake?"linear-gradient(135deg,#7C3AED,#3B82F6)":"#1F2937",border:"none",borderRadius:12,color:splitForm.bookmaker&&splitForm.stake?"#fff":"#9CA3AF",fontWeight:700,cursor:"pointer",fontFamily:"Inter,sans-serif",fontSize:13,boxShadow:splitForm.bookmaker&&splitForm.stake?"0 4px 20px rgba(124,58,237,0.35)":"none",transition:"all .15s"}}>
@@ -14484,7 +14548,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
                 <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:2}}>
                 <span style={{color:"#c4b5fd",fontWeight:600}}>{b.overUnder} {String(b.description||"").replace(/^(Over|Under)\s/,"")}</span>
                 <span style={{color:"#6B7280"}}>@{b.odds}</span>
-                <span style={{color:"#6B7280"}}>{b.stake}$</span>
+                <span style={{color:"#6B7280"}}>{b.stake}{CURS()}</span>
                 <span style={{color:"#4a5a6e"}}>{b.bookmaker}</span>
                 <span style={{color:"#3a4a5e",marginLeft:"auto"}}>{b.datetime?String(b.datetime).slice(0,16):""}</span>
                 </div>
@@ -14518,7 +14582,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
                 <div style={{fontSize:11,color:"#c4b5fd",fontWeight:600,marginBottom:3}}>{b.overUnder} {String(b.description||"").replace(/^(Over|Under)\s/,"")}</div>
                 <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
                 <span style={{fontSize:10,color:"#6B7280"}}>@{b.odds}</span>
-                <span style={{fontSize:10,color:"#6B7280"}}>{b.stake}$</span>
+                <span style={{fontSize:10,color:"#6B7280"}}>{b.stake}{CURS()}</span>
                 <span style={{fontSize:10,color:"#6B7280"}}>{b.game}</span>
                 <span style={{fontSize:10,color:"#4a5a6e"}}>{b.bookmaker}</span>
                 <span style={{fontSize:10,color:"#374151",marginLeft:"auto"}}>{b.datetime?String(b.datetime).slice(0,16):""}</span>
@@ -14563,7 +14627,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
       <div style={{fontSize:11,color:"#c4b5fd",marginBottom:2}}>{b.overUnder} {(b.description||"").replace(/^(Over|Under) /,"")}</div>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
        <span style={{fontSize:10,color:"#6B7280"}}>@{b.odds}</span>
-       <span style={{fontSize:10,color:"#6B7280"}}>{b.stake}$</span>
+       <span style={{fontSize:10,color:"#6B7280"}}>{b.stake}{CURS()}</span>
        <span style={{fontSize:10,color:"#4a5a6e"}}>{b.bookmaker}</span>
        <span style={{fontSize:10,color:"#374151",marginLeft:"auto"}}>{b.datetime?String(b.datetime).slice(0,10):""}</span>
       </div>
