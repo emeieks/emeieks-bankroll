@@ -7212,14 +7212,14 @@ const _ouOf=b=>b.overUnder==="over"?"over":b.overUnder==="under"?"under":"duel";
 function SimGameExtra({game,bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const g=GNORM(game);
  const L=(bets||[]).filter(b=>GNORM(b.game)===g);
  const keys=["bot","bet","live","ot"].concat(g==="LoL"?["draft"]:[]);const T=S.tags;
- const Line=({l,c,a})=><div style={{display:"grid",gridTemplateColumns:"70px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"9px 14px",borderTop:"1px solid #1F2937"}}>
-  <span style={{fontSize:11,fontWeight:900,color:c,background:c+"1f",border:"1px solid "+c+"55",padding:"3px 0",borderRadius:6,textAlign:"center"}}>{l}</span>
+ const Line=({l,c,a,plain})=><div style={{display:"grid",gridTemplateColumns:"70px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"9px 14px",borderTop:"1px solid #1F2937"}}>
+  {plain?<b style={{fontSize:14,color:"#fff"}}>{l}</b>:<span style={{fontSize:11,fontWeight:900,color:c,background:c+"1f",border:"1px solid "+c+"55",padding:"3px 0",borderRadius:6,textAlign:"center"}}>{l}</span>}
   <span style={{fontSize:12.5,color:"#cbd5e1"}}>{a.n?<><b style={{color:"#fff"}}>{a.w}-{a.l}</b> · {a.st?a.wr.toFixed(1)+"%":"–"} · ROI <b style={{color:a.roi>=0?"#22C55E":"#EF4444"}}>{a.st?(a.roi>=0?"+":"")+a.roi.toFixed(1)+"%":"–"}</b>{a.pend?<span style={{color:"#6b7280"}}> · {a.pend} en cours</span>:null}</>:<span style={{color:"#6b7280"}}>Aucun pari</span>}</span>
   <b style={{fontSize:14,color:a.p>=0?"#22C55E":"#EF4444",fontVariantNumeric:"tabular-nums"}}>{a.n?fmtM(a.p,U):""}</b></div>;
  const H=({t})=><div style={{fontSize:10.5,fontWeight:800,color:"#6b7489",letterSpacing:1,padding:"12px 14px 6px"}}>{t}</div>;
  return <div style={{paddingBottom:6}}>
-  <Line l="OVER" c="#22C55E" a={simAgg(L.filter(b=>_ouOf(b)==="over"))}/>
-  <Line l="UNDER" c="#F87171" a={simAgg(L.filter(b=>_ouOf(b)==="under"))}/>
+  <Line l="Over" plain a={simAgg(L.filter(b=>_ouOf(b)==="over"))}/>
+  <Line l="Under" plain a={simAgg(L.filter(b=>_ouOf(b)==="under"))}/>
   <H t="TAGS"/>
   {keys.map(k=>{const t=T[k];return <Line key={k} l={t.t} c={t.c} a={simAgg(L.filter(b=>(b.tags||[]).some(x=>x.t===t.t)))}/>;})}
   <Line l="SANS TAG" c="#9ca3af" a={simAgg(L.filter(b=>!(b.tags||[]).length))}/>
@@ -13824,6 +13824,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
        <div style={{display:"flex",alignItems:"center",gap:4,marginBottom:4,minWidth:0}}>
         <span style={{fontWeight:800,fontSize:14.5,color:"#f0f4ff",letterSpacing:"-.4px",lineHeight:1,flexShrink:0}}>{a.player}</span>
         {nw&&<span style={{fontSize:8,fontWeight:900,color:"#05231A",background:"#22C55E",padding:"2px 5px",borderRadius:4,letterSpacing:.4,flexShrink:0}}>NEW</span>}
+        {a.live&&<span title="Bet apparu pendant le match" style={{fontSize:8,fontWeight:900,color:"#04131d",background:"#38BDF8",padding:"2px 5px",borderRadius:4,letterSpacing:.4,flexShrink:0}}>LIVE</span>}
         {(()=>{const p=evOddsFrom(a);return p!=null?<span title={"Cote avant : "+p.toFixed(2)} style={{fontSize:8,fontWeight:900,color:"#1a1300",background:"#FBBF24",padding:"2px 5px",borderRadius:4,letterSpacing:.3,flexShrink:0}}>COTE {Number(a.book_odds)>p?"↑":"↓"}</span>:null;})()}
         {isMuted(a)&&<span title="Notifs coupées pour cette map" style={{display:"inline-flex",color:"#a78bfa",flexShrink:0}}><BellIc off s={12}/></span>}
         {hs&&<img src={HEADSHOT_LOGO_B64} alt="HS" style={{width:13,height:13,objectFit:"contain",flexShrink:0,filter:"brightness(0) invert(1)",opacity:.7}}/>}
@@ -13848,8 +13849,8 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
     const mKey=a=>{const [t1,t2]=String(a.match||"").split(/\s+vs\.?\s+/i);return [teamKey(t1||""),teamKey(t2||"")].sort().join("~")||String(a.match||"?");};
     const LG=(t,g,sz=18)=>{if(!t)return null;const u=evLogo(t,g);return u?<img src={u} alt="" style={{width:sz,height:sz,objectFit:"contain",borderRadius:3,flexShrink:0}}/>:<span style={{width:sz,height:sz,borderRadius:4,background:teamColors(t)[0],color:"#111",fontSize:Math.max(7,sz*.38),fontWeight:900,display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{String(teamAbbr(t)).slice(0,3)}</span>;};
     return games.map(g=>{const L=list.filter(a=>(GL[a.game]||a.game)===g);const mk=[];L.forEach(a=>{const k=mKey(a);if(!mk.includes(k))mk.push(k);});return(
-     <div key={g} style={{margin:"14px 10px 0",border:"1px solid rgba(255,255,255,.07)",borderTop:"2px solid "+(GC[g]||GC.CS2)[2],borderRadius:16,overflow:"hidden",paddingBottom:10,background:"rgba(255,255,255,.015)"}}>
-      <div onClick={()=>evTog("g:"+g)} style={{display:"flex",alignItems:"center",gap:8,padding:"14px 14px",background:"linear-gradient(90deg,"+(GC[g]||GC.CS2)[0]+","+(GC[g]||GC.CS2)[2]+"33)",cursor:"pointer",userSelect:"none"}}>
+     <div key={g} style={{margin:"12px 0 0",paddingBottom:6}}>
+      <div onClick={()=>evTog("g:"+g)} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 16px",cursor:"pointer",userSelect:"none"}}>
        <GameLogo game={g} size={22}/><span style={{fontSize:15,fontWeight:900,color:(GC[g]||GC.CS2)[1],letterSpacing:-.2}}>{NAMES[g]||g}</span><span style={{fontSize:12,color:"#6b7280",fontWeight:700}}>{L.length}</span><span style={{marginLeft:"auto",color:"#6b7280",display:"inline-flex",transform:evHide.includes("g:"+g)?"none":"rotate(180deg)"}}><Ic n="down" s={12}/></span></div>
       {!evHide.includes("g:"+g)&&mk.slice().sort((x,y)=>isDone(L.filter(a=>mKey(a)===y))-isDone(L.filter(a=>mKey(a)===x))).map(k=>{const M=L.filter(a=>mKey(a)===k);const done=isDone(M);const gc=GC[g]||GC.CS2;const [t1,t2]=String(M[0].match||"").split(/\s+vs\.?\s+/i);const maps=[...new Set(M.map(a=>String(a.map||"?")))].sort();return(
        <div key={k} style={{margin:"10px 10px 0",border:"1px solid rgba(255,255,255,"+(done?".05":".09")+")",borderRadius:12,overflow:"hidden",background:"rgba(255,255,255,.015)",opacity:done?.75:1}}>
