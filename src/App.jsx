@@ -7119,11 +7119,11 @@ function potToBet(x){
   datetime:[x.start,x.at,x.day&&x.day+"T12:00:00"].find(v=>v&&!isNaN(new Date(v).getTime()))||new Date().toISOString(),mapTag:"Map "+x.map,isHeadshot:hs,isLive:x.mode==="live",isDuel:duel,isEv:!!x.is_ev,
   profit:x.profit!=null&&st!=="pending"?Number(x.profit):calcProfit(st,stake,odds),
   ppLine:x.pp_line!=null?Number(x.pp_line):null,ppMapType:x.pp_maps?("Map "+x.pp_maps):null,ppEdge:x.edge!=null?Number(x.edge):null,updatedAt:0});}
-const SIM_TAGS_DEF={bot:{t:"BOT",c:"#a78bfa",on:true},bet:{t:"+BET",c:"#22C55E",on:true},live:{t:"EN JEU",c:"#38BDF8",on:true},draft:{t:"CHAMP",c:"#F59E0B",on:true},neu:{t:"NOUVEAU",c:"#F472B6",on:true}};
+const SIM_TAGS_DEF={bot:{t:"BOT",c:"#a78bfa",on:true},bet:{t:"+BET",c:"#22C55E",on:true},live:{t:"LIVE",c:"#38BDF8",on:true},draft:{t:"LOL",c:"#F59E0B",on:true},neu:{t:"NEW",c:"#F472B6",on:true},ot:{t:"OT",c:"#EAB308",on:true}};
 function useSimSet(){const [S,setS]=useState(()=>{try{return {units:false,compound:false,tags:SIM_TAGS_DEF,...JSON.parse(localStorage.getItem("v8_simset")||"{}")};}catch(e){return {units:false,compound:false,tags:SIM_TAGS_DEF};}});
  const up=p=>setS(o=>{const n={...o,...p};try{localStorage.setItem("v8_simset",JSON.stringify(n));}catch(e){}return n;});const T={...SIM_TAGS_DEF};Object.keys(T).forEach(k=>{T[k]={...T[k],...((S.tags||{})[k]||{})};});return [{...S,tags:T},up];}
 // % du pot → montant selon la bankroll Saison 2027 (intérêt composé : 1 % recalculé chaque jour sur la bk du début de journée)
-function simMoney(raw,cap,S,real,seen){
+function simMoney(raw,cap,S,real,seen,ots){
  const C=Number(cap)||1000;const byDay={};raw.forEach(x=>{(byDay[x.day||""]=byDay[x.day||""]||[]).push(x);});
  const realK=new Set((real||[]).map(b=>cutNorm(b.player)+"|"+String(b.mapTag||"")+"|"+String(b.description||"").match(/[\d.]+/)?.[0]));
  let bk=C;const out=[];
@@ -7132,22 +7132,23 @@ function simMoney(raw,cap,S,real,seen){
    const st=b.status,o=Number(x.odds)||0;const pU=st==="won"?pct*(o-1):st==="lost"?-pct:0;const p$=pU*u;dp+=st==="won"||st==="lost"?p$:0;
    const tg=[];const T=S.tags;if(x.is_ev&&T.bot.on)tg.push(T.bot);if(realK.has(cutNorm(b.player)+"|"+b.mapTag+"|"+String(x.line))&&T.bet.on)tg.push(T.bet);
    if(x.mode==="live"&&T.live.on)tg.push(T.live);if(x.mode==="draft"&&T.draft.on)tg.push(T.draft);if(seen&&x.at&&new Date(x.at).getTime()>seen&&st==="pending"&&T.neu.on)tg.push(T.neu);
+   if(ots&&T.ot.on){const tm=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).map(teamKey).sort().join("~");const k=tm+"|"+String(x.start||x.day||"").slice(0,10)+"|"+x.map;if(ots.has(k))tg.push(T.ot);}
    out.push({...b,isLive:false,tags:tg,_x:x,_pct:pct,_u:u,stake:S.units?Math.round(pct*100)/100:Math.round(pct*u*100)/100,profit:S.units?pU:p$,_p$:p$});});
   bk+=dp;});
  return {bets:out,bk};}
 function SimSettings({S,up,cap}){const Row=({on,onClick,t,sub})=><button onClick={onClick} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"12px 14px",background:"transparent",border:"none",borderTop:"1px solid #1F2937",color:"#e5e7eb",cursor:"pointer",textAlign:"left"}}>
-  <span style={{flex:1}}><b style={{fontSize:14.5}}>{t}</b><span style={{display:"block",fontSize:12,color:"#9ca3af",marginTop:2}}>{sub}</span></span>
+  <span style={{flex:1}}><b style={{fontSize:14.5}}>{t}</b></span>
   <span style={{width:44,height:26,borderRadius:13,background:on?"#7c3aed":"#374151",position:"relative",flexShrink:0}}><span style={{position:"absolute",top:3,left:on?21:3,width:20,height:20,borderRadius:"50%",background:"#fff",transition:"left .15s"}}/></span></button>;
  return <div style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderRadius:16,overflow:"hidden"}}>
   <div style={{padding:"12px 14px",fontSize:12.5,color:"#9ca3af"}}>Bankroll Simulation = bankroll <b style={{color:"#fff"}}>Saison 2027</b> : {Math.round(Number(cap)||0).toLocaleString("fr-CA")} {CUR} → 1 % = {Math.round((Number(cap)||0))/100} {CUR}</div>
   <Row on={S.units} onClick={()=>up({units:!S.units})} t="Afficher en unités (U)" sub="1 U = 1 % de la bankroll"/>
   <Row on={S.compound} onClick={()=>up({compound:!S.compound})} t="Intérêt composé (visuel)" sub="Chaque jour, 1 % est recalculé sur la bk du début de journée (5 000 → 5 400 : 1 U = 54)"/>
-  <div style={{padding:"12px 14px 6px",borderTop:"1px solid #1F2937",fontSize:11,fontWeight:800,color:"#6b7489",letterSpacing:.5}}>TAGS (TOUCHE POUR AFFICHER / MASQUER, RENOMME)</div>
+  <div style={{padding:"12px 14px 6px",borderTop:"1px solid #1F2937",fontSize:11,fontWeight:800,color:"#6b7489",letterSpacing:.5}}>TAGS</div>
   {Object.entries(S.tags).map(([k,t])=><div key={k} style={{display:"flex",alignItems:"center",gap:8,padding:"7px 14px"}}>
    <button onClick={()=>up({tags:{...S.tags,[k]:{...t,on:!t.on}}})} style={{minWidth:74,height:28,borderRadius:7,border:"1px solid "+t.c+"66",background:t.on?t.c+"22":"transparent",color:t.on?t.c:"#4b5563",fontWeight:900,fontSize:11,cursor:"pointer",textDecoration:t.on?"none":"line-through"}}>{t.t}</button>
    <input value={t.t} onChange={e=>up({tags:{...S.tags,[k]:{...t,t:e.target.value.toUpperCase().slice(0,10)}}})} aria-label={"Nom du tag "+t.t} style={{flex:1,minWidth:0,height:32,borderRadius:8,border:"1px solid #1F2937",background:"#0b1120",color:"#fff",padding:"0 8px",fontSize:16}}/>
    <input type="color" value={t.c} onChange={e=>up({tags:{...S.tags,[k]:{...t,c:e.target.value}}})} aria-label="Couleur" style={{width:34,height:32,border:"none",background:"transparent",padding:0}}/>
-   <span style={{fontSize:11,color:"#6b7280",width:110}}>{{bot:"envoyé par le bot",bet:"aussi dans Mes Paris",live:"match en cours (map 2+)",draft:"LoL après draft",neu:"depuis ta visite"}[k]}</span></div>)}
+  </div>)}
   <div style={{height:8}}/></div>;}
 function SimBetSheet({b,all,onClose,U}){const x=b._x||{};const [A,B]=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i);
  const fin=L=>{const s=L.filter(y=>y.status==="won"||y.status==="lost");const w=s.filter(y=>y.status==="won").length;const p=s.reduce((a,y)=>a+(Number(y.profit)||0),0);const m=s.reduce((a,y)=>a+(Number(y.stake)||0),0);return {n:s.length,w,l:s.length-w,p,roi:m?p/m*100:0};};
@@ -7241,7 +7242,9 @@ function SimulationTab({allPlayers={},onStats,cap=1000,realBets=EMPTY_ARR}){
  },[]);
  useEffect(()=>{load(false);},[load]);
  useEffect(()=>{const t=setInterval(()=>{if(!document.hidden)load(true);},180000);return()=>clearInterval(t);},[load]);
- const M=useMemo(()=>raw?simMoney(raw,cap,S,realBets,seen):{bets:[],bk:cap},[raw,cap,S,realBets,seen]);const rows=raw?M.bets:null;
+ const [ots,setOts]=useState(null);
+ useEffect(()=>{cloudDb("match_ot?ot=eq.true&select=key&limit=5000").then(r=>setOts(new Set((r||[]).map(x=>x.key)))).catch(()=>setOts(new Set()));},[]);
+ const M=useMemo(()=>raw?simMoney(raw,cap,S,realBets,seen,ots):{bets:[],bk:cap},[raw,cap,S,realBets,seen,ots]);const rows=raw?M.bets:null;
  const L=Array.isArray(rows)?rows:[];
  const settledAll=useMemo(()=>L.filter(b=>b.status==="won"||b.status==="lost"),[L]);
  const settled=useMemo(()=>{if(!period)return settledAll;const t0=Date.now()-period*864e5;return settledAll.filter(b=>new Date(b.datetime).getTime()>=t0);},[settledAll,period]);
