@@ -7155,6 +7155,8 @@ const SIM_TAGS_DEF={bot:{t:"BOT",c:"#a78bfa",on:true},bet:{t:"+BET",c:"#22C55E",
 function useSimSet(){const [S,setS]=useState(()=>{try{return {units:false,compound:false,tags:SIM_TAGS_DEF,...JSON.parse(localStorage.getItem("v8_simset")||"{}")};}catch(e){return {units:false,compound:false,tags:SIM_TAGS_DEF};}});
  const up=p=>setS(o=>{const n={...o,...p};try{localStorage.setItem("v8_simset",JSON.stringify(n));}catch(e){}return n;});const T={...SIM_TAGS_DEF};Object.keys(T).forEach(k=>{T[k]={...T[k],...((S.tags||{})[k]||{})};});return [{...S,tags:T},up];}
 // Ta table (comme le bot) : Under écart min / cote ≥ 1,57 · Over écart min / cote ≥ 1,75 · duel écart ≥ 1,5 (LoL 0,75) / cote ≥ 1,60
+const simTeamK=t=>{const k=teamKey(String(t||"").replace(/\b(roobet|esports?|gaming|team|club)\b/gi,""));return k||teamKey(t);};
+const simMatchK=m=>String(m||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).map(t=>t.trim()).filter(Boolean).map(simTeamK).sort().join("~");
 function simRuleOk(x){const g=GNORM(x.game);const e=Number(x.edge)||0,o=Number(x.odds)||0;
  if(x.kind==="duel"||x.stat==="duel")return o>=1.6-1e-9&&e>=(g==="LoL"?0.75:1.5)-1e-9;
  const pm=String(x.pp_maps||"");const k3=pm.split("+").length===3?2/3:1;
@@ -7164,7 +7166,9 @@ function simRuleOk(x){const g=GNORM(x.game);const e=Number(x.edge)||0,o=Number(x
  if(["CS2","Dota2","Valorant"].includes(g)&&e<1.75-1e-9&&o<1.6-1e-9)return false;return true;}
 // % du pot → montant selon la bankroll Saison 2027 (intérêt composé : 1 % recalculé chaque jour sur la bk du début de journée)
 function simMoney(raw,cap,S,real,seen,ots){
- const C=Number(cap)||1000;const byDay={};raw.forEach(x=>{(byDay[x.day||""]=byDay[x.day||""]||[]).push(x);});
+ const C=Number(cap)||1000;const byDay={};const one=new Set();
+ raw=[...raw].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||""))).filter(x=>{const k=[x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match)].join("|");if(one.has(k))return false;one.add(k);return true;});
+ raw.forEach(x=>{(byDay[x.day||""]=byDay[x.day||""]||[]).push(x);});
  const realK=new Set((real||[]).map(b=>cutNorm(b.player)+"|"+String(b.mapTag||"")+"|"+String(b.description||"").match(/[\d.]+/)?.[0]));
  let bk=C;const out=[];
  Object.keys(byDay).sort().forEach(d=>{const u=(S.compound?bk:C)/100;let dp=0;
@@ -7274,11 +7278,11 @@ function SimTagStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const
    </div>}</div>;})}
  </div>;}
 function SimMatches({L,U,onOpen}){const [shut,setShut]=useState({});
- const M=[];const idx={};L.forEach(b=>{const x=b._x||{};const tm=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).map(t=>t.trim()).filter(Boolean);const k=tm.map(teamKey).sort().join("~")||"?";
+ const M=[];const idx={};L.forEach(b=>{const x=b._x||{};const tm=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).map(t=>t.trim()).filter(Boolean);const k=simMatchK(x.match)||"?";
   if(!(k in idx)){idx[k]=M.length;M.push({k,teams:tm,L:[],g:b.game});}M[idx[k]].L.push(b);});
  const Lg=(t,g)=>{const u=t&&teamLogoOf(t,g);return u?<img src={u} alt="" style={{width:20,height:20,objectFit:"contain",flexShrink:0}}/>:<span style={{width:20,height:20,borderRadius:5,background:"#1f2937",color:"#9ca3af",fontSize:8,fontWeight:900,display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{String(t||"?").slice(0,3).toUpperCase()}</span>;};
  return <div style={{padding:"6px 8px 8px"}}>{M.map(m=>{const [A,B]=m.teams;const off=!!shut[m.k];const p=m.L.filter(b=>b.status==="won"||b.status==="lost").reduce((a,b)=>a+(Number(b.profit)||0),0);
-  const side=t=>m.L.filter(b=>t&&b.team&&teamKey(b.team)===teamKey(t));const rest=m.L.filter(b=>!(A&&b.team&&teamKey(b.team)===teamKey(A))&&!(B&&b.team&&teamKey(b.team)===teamKey(B)));
+  const side=t=>m.L.filter(b=>t&&b.team&&simTeamK(b.team)===simTeamK(t));const rest=m.L.filter(b=>!(A&&b.team&&simTeamK(b.team)===simTeamK(A))&&!(B&&b.team&&simTeamK(b.team)===simTeamK(B)));
   const grp=(t,LL)=>LL.length?<div key={t||"x"}><div style={{display:"flex",alignItems:"center",gap:6,padding:"8px 6px 4px",fontSize:11,fontWeight:800,color:"#9ca3af",letterSpacing:.5,textTransform:"uppercase"}}>{t&&Lg(t,m.g)}{t||"Autres"} <span style={{color:"#4b5563"}}>{LL.length}</span></div>
    <div className="stat-bloc">{LL.map(b=><BetRow key={b.id} bet={b} unit={U} onOpen={onOpen}/>)}</div></div>:null;
   return <div key={m.k} style={{border:"1px solid rgba(255,255,255,.08)",borderRadius:12,marginTop:8,overflow:"hidden"}}>
