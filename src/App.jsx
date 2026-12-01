@@ -7209,25 +7209,30 @@ function SimOUStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;
   <Row l="OVER" c="#22C55E" a={x.o}/><Row l="UNDER" c="#F87171" a={x.u}/><Row l="DUEL" c="#A78BFA" a={x.d}/></div>;})}</div>;}
 function simAgg(L){const st=L.filter(b=>b.status==="won"||b.status==="lost");const w=st.filter(b=>b.status==="won").length;const p=st.reduce((a,b)=>a+(Number(b.profit)||0),0);const m=st.reduce((a,b)=>a+(Number(b.stake)||0),0);return {n:L.length,st:st.length,w,l:st.length-w,p,roi:m?p/m*100:0,wr:st.length?w/st.length*100:0,pend:L.length-st.length};}
 const _ouOf=b=>b.overUnder==="over"?"over":b.overUnder==="under"?"under":"duel";
-function SimGameExtra({game,bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const g=GNORM(game);
- const L=(bets||[]).filter(b=>GNORM(b.game)===g);
+function SimGameExtra({game,bets,f={},setF}){const [S]=useSimSet();const U=S.units?"U":CUR;const g=GNORM(game);
+ const L=(bets||[]).filter(b=>GNORM(b.game)===g);const tags=f.tags||[];
  const keys=["bot","bet","live","ot"].concat(g==="LoL"?["draft"]:[]);const T=S.tags;
- const Line=({l,c,a,plain})=><div style={{display:"grid",gridTemplateColumns:"70px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"9px 14px",borderTop:"1px solid #1F2937"}}>
-  {plain?<b style={{fontSize:14,color:"#fff"}}>{l}</b>:<span style={{fontSize:11,fontWeight:900,color:c,background:c+"1f",border:"1px solid "+c+"55",padding:"3px 0",borderRadius:6,textAlign:"center"}}>{l}</span>}
+ const togOu=k=>setF&&setF({...f,ou:f.ou===k?null:k});const togTag=t=>setF&&setF({...f,tags:tags.includes(t)?tags.filter(x=>x!==t):[...tags,t]});
+ const Line=({l,c,a,on,onClick})=><button onClick={onClick} aria-pressed={!!on} style={{width:"100%",display:"grid",gridTemplateColumns:"78px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"9px 14px",border:"none",borderTop:"1px solid #1F2937",background:on?c+"14":"transparent",cursor:"pointer",textAlign:"left",fontFamily:"Inter,sans-serif"}}>
+  <span style={{fontSize:11,fontWeight:900,color:on?"#0b1120":c,background:on?c:c+"1f",border:"1px solid "+c+(on?"":"55"),padding:"3px 0",borderRadius:6,textAlign:"center"}}>{on?"✓ ":""}{l}</span>
   <span style={{fontSize:12.5,color:"#cbd5e1"}}>{a.n?<><b style={{color:"#fff"}}>{a.w}-{a.l}</b> · {a.st?a.wr.toFixed(1)+"%":"–"} · ROI <b style={{color:a.roi>=0?"#22C55E":"#EF4444"}}>{a.st?(a.roi>=0?"+":"")+a.roi.toFixed(1)+"%":"–"}</b>{a.pend?<span style={{color:"#6b7280"}}> · {a.pend} en cours</span>:null}</>:<span style={{color:"#6b7280"}}>Aucun pari</span>}</span>
-  <b style={{fontSize:14,color:a.p>=0?"#22C55E":"#EF4444",fontVariantNumeric:"tabular-nums"}}>{a.n?fmtM(a.p,U):""}</b></div>;
+  <b style={{fontSize:14,color:a.p>=0?"#22C55E":"#EF4444",fontVariantNumeric:"tabular-nums"}}>{a.n?fmtM(a.p,U):""}</b></button>;
  const H=({t})=><div style={{fontSize:10.5,fontWeight:800,color:"#6b7489",letterSpacing:1,padding:"12px 14px 6px"}}>{t}</div>;
+ const act=!!(f.ou||tags.length);
  return <div style={{paddingBottom:6}}>
-  <Line l="Over" plain a={simAgg(L.filter(b=>_ouOf(b)==="over"))}/>
-  <Line l="Under" plain a={simAgg(L.filter(b=>_ouOf(b)==="under"))}/>
-  <H t="TAGS"/>
-  {keys.map(k=>{const t=T[k];return <Line key={k} l={t.t} c={t.c} a={simAgg(L.filter(b=>(b.tags||[]).some(x=>x.t===t.t)))}/>;})}
-  <Line l="SANS TAG" c="#9ca3af" a={simAgg(L.filter(b=>!(b.tags||[]).length))}/>
+  {act&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 14px",background:"rgba(124,58,237,.12)",borderTop:"1px solid #1F2937",fontSize:12,color:"#c4b5fd",fontWeight:700}}>
+   <span style={{flex:1}}>Filtre : {[f.ou==="over"?"Over":f.ou==="under"?"Under":null,...tags].filter(Boolean).join(" + ")} — toute la section {game} est filtrée</span>
+   <button onClick={()=>setF({})} style={{height:28,padding:"0 10px",borderRadius:8,border:"1px solid #7c3aed",background:"transparent",color:"#fff",fontWeight:800,fontSize:12,cursor:"pointer"}}>Effacer</button></div>}
+  <Line l="OVER" c="#22C55E" on={f.ou==="over"} onClick={()=>togOu("over")} a={simAgg(L.filter(b=>_ouOf(b)==="over"))}/>
+  <Line l="UNDER" c="#F87171" on={f.ou==="under"} onClick={()=>togOu("under")} a={simAgg(L.filter(b=>_ouOf(b)==="under"))}/>
+  <H t="TAGS (PLUSIEURS POSSIBLES)"/>
+  {keys.map(k=>{const t=T[k];return <Line key={k} l={t.t} c={t.c} on={tags.includes(t.t)} onClick={()=>togTag(t.t)} a={simAgg(L.filter(b=>(b.tags||[]).some(x=>x.t===t.t)))}/>;})}
+  <Line l="SIM" c="#9ca3af" on={tags.includes("SIM")} onClick={()=>togTag("SIM")} a={simAgg(L.filter(b=>!(b.tags||[]).length))}/>
  </div>;}
 function SimTagStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const [ou,setOu]=useState("all");const [open,setOpen]=useState(null);
  const B=useMemo(()=>(bets||[]).filter(b=>ou==="all"||_ouOf(b)===ou),[bets,ou]);
  const groups=useMemo(()=>{const G=new Map();const add=(k,c,b)=>{const g=G.get(k)||{t:k,c,L:[]};g.L.push(b);G.set(k,g);};
-  B.forEach(b=>{const T=b.tags||[];if(!T.length)add("SANS TAG","#9ca3af",b);T.forEach(t=>add(t.t,t.c,b));});
+  B.forEach(b=>{const T=b.tags||[];if(!T.length)add("SIM","#9ca3af",b);T.forEach(t=>add(t.t,t.c,b));});
   return [...G.values()].map(g=>({...g,...simAgg(g.L)})).sort((a,b)=>b.p-a.p);},[B]);
  const chip=(k,l,c)=><button key={k} onClick={()=>setOu(k)} aria-pressed={ou===k} style={{flex:1,height:36,borderRadius:10,border:"1px solid "+(ou===k?c:"#1F2937"),background:ou===k?c+"22":"#0b1120",color:ou===k?"#fff":"#9ca3af",fontWeight:800,fontSize:13,cursor:"pointer"}}>{l}</button>;
  const Line=({l,c,a,logo})=>a.n?<div style={{display:"grid",gridTemplateColumns:"78px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"9px 0",borderTop:"1px solid #1F2937"}}>
@@ -8308,7 +8313,8 @@ const [suiviOpen,setSuiviOpen]=useState({ev:true,res:true,roster:false,tournois:
  const [bkDrillGame,setBkDrillGame]=useState(null); // selected game within bookmaker
  
  const [statsTab,setStatsTab]=useState("apercu");
- const [statsSim,setStatsSim]=useState(null); // paris Simulation affichés dans Stats (mêmes onglets)
+ const [statsSim,setStatsSim]=useState(null);
+ const [simF,setSimF]=useState({}); // {LoL:{ou:"over",tags:["+BET","SIM"]}} // paris Simulation affichés dans Stats (mêmes onglets)
  useEffect(()=>{if(view!=="statistiques")return;const id=requestAnimationFrame(()=>{try{const P=document.querySelector(".st-tabs");const el=P&&P.querySelector("[aria-selected=true]");if(!el)return;const l=el.offsetLeft-P.offsetLeft,r=l+el.offsetWidth;if(l<P.scrollLeft||r>P.scrollLeft+P.clientWidth-28)P.scrollTo({left:Math.max(0,l-40),behavior:"smooth"});}catch(e){}});return()=>cancelAnimationFrame(id);},[statsTab,view]);
  useEffect(()=>{try{window.scrollTo(0,0);}catch(e){}},[statsTab]);
  const [hideOver,setHideOver]=useState(()=>{try{return localStorage.getItem("emeieks_hide_over")==="1";}catch(e){return false;}});
@@ -9291,7 +9297,11 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  // Nouvelle bankroll = on repart à zéro : les tournois actifs lancés avant son début ne sont plus actifs
  useEffect(()=>{if(!curBk||curBk.to!=="9999")return;setActiveTourneys(prev=>{let ch=false;const n={...(prev||{})};Object.entries(n).forEach(([g,t])=>{const st=t&&t.start?String(t.start).slice(0,10):"";if(st&&st<curBk.from){delete n[g];ch=true;}});return ch?n:prev;});},[curBk&&curBk.id]);
  const simMode=!!statsSim&&view==="statistiques";
- const betsForDisplay=useMemo(()=>{const B=simMode?statsSim:seasonBets;return isTestActive?filteredByTest(B):B;},[seasonBets,isTestActive,filteredByTest,simMode,statsSim]);
+ const betsForDisplay=useMemo(()=>{let B=simMode?statsSim:seasonBets;
+  if(simMode&&Object.keys(simF).length)B=B.filter(b=>{const f=simF[GNORM(b.game)];if(!f)return true;
+   if(f.ou&&_ouOf(b)!==f.ou)return false;
+   if(f.tags&&f.tags.length){const T=(b.tags||[]).map(t=>t.t);if(!f.tags.every(t=>t==="SIM"?!T.length:T.includes(t)))return false;}return true;});
+  return isTestActive?filteredByTest(B):B;},[seasonBets,isTestActive,filteredByTest,simMode,statsSim,simF]);
  const settled=useMemo(()=>betsForDisplay.filter(b=>b.status!=="pending"),[betsForDisplay]);
  // Stats : filtre par mois (toute la section Stats)
  const periodCut=statsPeriod?(()=>{const c=new Date();c.setDate(c.getDate()-statsPeriod);return localYMD(c);})():null;
@@ -12267,7 +12277,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
 
  // Apply filters to ppBets for matrix
  const ppBetsFiltered=ppBets.filter(function(b){
- if(ppOUApplied&&b.overUnder!==ppOUApplied)return false;
+ if(ppOUApplied&&String(b.overUnder||"").toLowerCase()!==ppOUApplied.toLowerCase())return false;
  if(ppMapFilterApplied&&b.mapTag!==ppMapFilterApplied)return false;
  return true;
  });
@@ -12832,7 +12842,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  {isOpen&&(
  <div style={{background:"#111827",border:"1px solid #1F2937",borderTop:"none",borderRadius:"0 0 14px 14px",overflow:"hidden",fontVariantNumeric:"tabular-nums"}}>
  <GamePlayerSearch game={game} bets={statsBets} allPlayers={allPlayers} teamLogos={teamLogos}/>
- {simMode&&<SimGameExtra game={game} bets={betsForDisplay}/>}
+ {simMode&&<SimGameExtra game={game} bets={betsForDisplay} f={simF[GNORM(game)]||{}} setF={v=>setSimF(o=>{const n={...o},g=GNORM(game);if(!v.ou&&!(v.tags||[]).length)delete n[g];else n[g]=v;return n;})}/>}
  {(()=>{
  const Hd=JHd,Row=JRow;
  const lineNum=x=>parseFloat(String(x).replace(/[^0-9.]/g,""))||0;
