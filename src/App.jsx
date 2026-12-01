@@ -7184,6 +7184,21 @@ function SimOUStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;
   <Row l="OVER" c="#22C55E" a={x.o}/><Row l="UNDER" c="#F87171" a={x.u}/><Row l="DUEL" c="#A78BFA" a={x.d}/></div>;})}</div>;}
 function simAgg(L){const st=L.filter(b=>b.status==="won"||b.status==="lost");const w=st.filter(b=>b.status==="won").length;const p=st.reduce((a,b)=>a+(Number(b.profit)||0),0);const m=st.reduce((a,b)=>a+(Number(b.stake)||0),0);return {n:L.length,st:st.length,w,l:st.length-w,p,roi:m?p/m*100:0,wr:st.length?w/st.length*100:0,pend:L.length-st.length};}
 const _ouOf=b=>b.overUnder==="over"?"over":b.overUnder==="under"?"under":"duel";
+function SimGameExtra({game,bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const g=GNORM(game);
+ const L=(bets||[]).filter(b=>GNORM(b.game)===g);
+ const keys=["bot","bet","live","ot"].concat(g==="LoL"?["draft"]:[]);const T=S.tags;
+ const Line=({l,c,a})=><div style={{display:"grid",gridTemplateColumns:"70px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"9px 14px",borderTop:"1px solid #1F2937"}}>
+  <span style={{fontSize:11,fontWeight:900,color:c,background:c+"1f",border:"1px solid "+c+"55",padding:"3px 0",borderRadius:6,textAlign:"center"}}>{l}</span>
+  <span style={{fontSize:12.5,color:"#cbd5e1"}}>{a.n?<><b style={{color:"#fff"}}>{a.w}-{a.l}</b> · {a.st?a.wr.toFixed(1)+"%":"–"} · ROI <b style={{color:a.roi>=0?"#22C55E":"#EF4444"}}>{a.st?(a.roi>=0?"+":"")+a.roi.toFixed(1)+"%":"–"}</b>{a.pend?<span style={{color:"#6b7280"}}> · {a.pend} en cours</span>:null}</>:<span style={{color:"#6b7280"}}>Aucun pari</span>}</span>
+  <b style={{fontSize:14,color:a.p>=0?"#22C55E":"#EF4444",fontVariantNumeric:"tabular-nums"}}>{a.n?fmtM(a.p,U):""}</b></div>;
+ const H=({t})=><div style={{fontSize:10.5,fontWeight:800,color:"#6b7489",letterSpacing:1,padding:"12px 14px 6px"}}>{t}</div>;
+ return <div style={{paddingBottom:6}}>
+  <Line l="OVER" c="#22C55E" a={simAgg(L.filter(b=>_ouOf(b)==="over"))}/>
+  <Line l="UNDER" c="#F87171" a={simAgg(L.filter(b=>_ouOf(b)==="under"))}/>
+  <H t="TAGS"/>
+  {keys.map(k=>{const t=T[k];return <Line key={k} l={t.t} c={t.c} a={simAgg(L.filter(b=>(b.tags||[]).some(x=>x.t===t.t)))}/>;})}
+  <Line l="SANS TAG" c="#9ca3af" a={simAgg(L.filter(b=>!(b.tags||[]).length))}/>
+ </div>;}
 function SimTagStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const [ou,setOu]=useState("all");const [open,setOpen]=useState(null);
  const B=useMemo(()=>(bets||[]).filter(b=>ou==="all"||_ouOf(b)===ou),[bets,ou]);
  const groups=useMemo(()=>{const G=new Map();const add=(k,c,b)=>{const g=G.get(k)||{t:k,c,L:[]};g.L.push(b);G.set(k,g);};
@@ -12792,6 +12807,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  {isOpen&&(
  <div style={{background:"#111827",border:"1px solid #1F2937",borderTop:"none",borderRadius:"0 0 14px 14px",overflow:"hidden",fontVariantNumeric:"tabular-nums"}}>
  <GamePlayerSearch game={game} bets={statsBets} allPlayers={allPlayers} teamLogos={teamLogos}/>
+ {simMode&&<SimGameExtra game={game} bets={betsForDisplay}/>}
  {(()=>{
  const Hd=JHd,Row=JRow;
  const lineNum=x=>parseFloat(String(x).replace(/[^0-9.]/g,""))||0;
