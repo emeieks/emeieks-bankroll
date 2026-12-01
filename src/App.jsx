@@ -7147,6 +7147,14 @@ function potToBet(x){
 const SIM_TAGS_DEF={bot:{t:"BOT",c:"#a78bfa",on:true},bet:{t:"+BET",c:"#22C55E",on:true},live:{t:"LIVE",c:"#38BDF8",on:true},draft:{t:"LOL",c:"#F59E0B",on:true},neu:{t:"NEW",c:"#F472B6",on:true},ot:{t:"OT",c:"#EAB308",on:true}};
 function useSimSet(){const [S,setS]=useState(()=>{try{return {units:false,compound:false,tags:SIM_TAGS_DEF,...JSON.parse(localStorage.getItem("v8_simset")||"{}")};}catch(e){return {units:false,compound:false,tags:SIM_TAGS_DEF};}});
  const up=p=>setS(o=>{const n={...o,...p};try{localStorage.setItem("v8_simset",JSON.stringify(n));}catch(e){}return n;});const T={...SIM_TAGS_DEF};Object.keys(T).forEach(k=>{T[k]={...T[k],...((S.tags||{})[k]||{})};});return [{...S,tags:T},up];}
+// Ta table (comme le bot) : Under écart min / cote ≥ 1,57 · Over écart min / cote ≥ 1,75 · duel écart ≥ 1,5 (LoL 0,75) / cote ≥ 1,60
+function simRuleOk(x){const g=GNORM(x.game);const e=Number(x.edge)||0,o=Number(x.odds)||0;
+ if(x.kind==="duel"||x.stat==="duel")return o>=1.6-1e-9&&e>=(g==="LoL"?0.75:1.5)-1e-9;
+ const pm=String(x.pp_maps||"");const k3=pm.split("+").length===3?2/3:1;
+ if(x.side==="over")return o>=1.75-1e-9&&e>=(g==="LoL"?1.0:2.0)*(pm.split("+").length===3?2/3:1)-1e-9;
+ const min=(g==="LoL"?0.75:g==="Dota2"&&Number(x.pp_line)<(pm==="3"?6.01:12.01)*(k3===1?1:1.5)?0.75:1.25)*k3;
+ if(o<1.57-1e-9||e<min-1e-9)return false;
+ if(["CS2","Dota2","Valorant"].includes(g)&&e<1.75-1e-9&&o<1.6-1e-9)return false;return true;}
 // % du pot → montant selon la bankroll Saison 2027 (intérêt composé : 1 % recalculé chaque jour sur la bk du début de journée)
 function simMoney(raw,cap,S,real,seen,ots){
  const C=Number(cap)||1000;const byDay={};raw.forEach(x=>{(byDay[x.day||""]=byDay[x.day||""]||[]).push(x);});
@@ -7155,7 +7163,7 @@ function simMoney(raw,cap,S,real,seen,ots){
  Object.keys(byDay).sort().forEach(d=>{const u=(S.compound?bk:C)/100;let dp=0;
   byDay[d].forEach(x=>{const pct=Number(x.stake_pct)||(Math.max(.5,Number(x.edge)||0)+(x.stat==="headshots"?.25:0));const b=potToBet(x);
    const st=b.status,o=Number(x.odds)||0;const pU=st==="won"?pct*(o-1):st==="lost"?-pct:0;const p$=pU*u;dp+=st==="won"||st==="lost"?p$:0;
-   const tg=[];const T=S.tags;if(x.is_ev&&T.bot.on)tg.push(T.bot);if(realK.has(cutNorm(b.player)+"|"+b.mapTag+"|"+String(x.line))&&T.bet.on)tg.push(T.bet);
+   const tg=[];const T=S.tags;if(x.is_ev&&simRuleOk(x)&&T.bot.on)tg.push(T.bot);if(realK.has(cutNorm(b.player)+"|"+b.mapTag+"|"+String(x.line))&&T.bet.on)tg.push(T.bet);
    if(x.mode==="live"&&T.live.on)tg.push(T.live);if(x.mode==="draft"&&T.draft.on)tg.push(T.draft);if(seen&&x.at&&new Date(x.at).getTime()>seen&&st==="pending"&&T.neu.on)tg.push(T.neu);
    if(ots&&T.ot.on){const tm=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).map(teamKey).sort().join("~");const k=tm+"|"+String(x.start||x.day||"").slice(0,10)+"|"+x.map;if(ots.has(k))tg.push(T.ot);}
    out.push({...b,isLive:false,tags:tg,_x:x,_pct:pct,_u:u,stake:S.units?Math.round(pct*100)/100:Math.round(pct*u*100)/100,profit:S.units?pU:p$,_p$:p$});});
@@ -7258,6 +7266,20 @@ function SimTagStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const
     {["CS2","LoL","Dota2","Valorant"].map(x=><Line key={x} l={x==="Dota2"?"Dota":x} logo={x} a={simAgg(g.L.filter(b=>GNORM(b.game)===x))}/>)}
    </div>}</div>;})}
  </div>;}
+function SimMatches({L,U,onOpen}){const [shut,setShut]=useState({});
+ const M=[];const idx={};L.forEach(b=>{const x=b._x||{};const tm=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).map(t=>t.trim()).filter(Boolean);const k=tm.map(teamKey).sort().join("~")||"?";
+  if(!(k in idx)){idx[k]=M.length;M.push({k,teams:tm,L:[],g:b.game});}M[idx[k]].L.push(b);});
+ const Lg=(t,g)=>{const u=t&&teamLogoOf(t,g);return u?<img src={u} alt="" style={{width:20,height:20,objectFit:"contain",flexShrink:0}}/>:<span style={{width:20,height:20,borderRadius:5,background:"#1f2937",color:"#9ca3af",fontSize:8,fontWeight:900,display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{String(t||"?").slice(0,3).toUpperCase()}</span>;};
+ return <div style={{padding:"6px 8px 8px"}}>{M.map(m=>{const [A,B]=m.teams;const off=!!shut[m.k];const p=m.L.filter(b=>b.status==="won"||b.status==="lost").reduce((a,b)=>a+(Number(b.profit)||0),0);
+  const side=t=>m.L.filter(b=>t&&b.team&&teamKey(b.team)===teamKey(t));const rest=m.L.filter(b=>!(A&&b.team&&teamKey(b.team)===teamKey(A))&&!(B&&b.team&&teamKey(b.team)===teamKey(B)));
+  const grp=(t,LL)=>LL.length?<div key={t||"x"}><div style={{display:"flex",alignItems:"center",gap:6,padding:"8px 6px 4px",fontSize:11,fontWeight:800,color:"#9ca3af",letterSpacing:.5,textTransform:"uppercase"}}>{t&&Lg(t,m.g)}{t||"Autres"} <span style={{color:"#4b5563"}}>{LL.length}</span></div>
+   <div className="stat-bloc">{LL.map(b=><BetRow key={b.id} bet={b} unit={U} onOpen={onOpen}/>)}</div></div>:null;
+  return <div key={m.k} style={{border:"1px solid rgba(255,255,255,.08)",borderRadius:12,marginTop:8,overflow:"hidden"}}>
+   <button onClick={()=>setShut(o=>({...o,[m.k]:!off}))} aria-expanded={!off} style={{width:"100%",display:"flex",alignItems:"center",gap:7,padding:"11px 12px",background:"rgba(255,255,255,.03)",border:"none",cursor:"pointer",color:"#fff",fontFamily:"Inter,sans-serif",minWidth:0}}>
+    {Lg(A,m.g)}<b style={{fontSize:13.5,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{A||"?"}</b><span style={{color:"#6b7280",fontSize:11.5,fontWeight:700}}>vs</span>{B&&Lg(B,m.g)}<b style={{fontSize:13.5,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{B||""}</b>
+    <span style={{marginLeft:"auto",fontSize:11.5,color:"#9ca3af",flexShrink:0}}>{m.L.length}</span><b style={{fontSize:13,color:p>=0?"#22C55E":"#EF4444",flexShrink:0}}>{fmtM(p,U)}</b><span style={{color:"#6b7280",fontSize:11,flexShrink:0}}>{off?"▾":"▴"}</span></button>
+   {!off&&<div style={{padding:"0 4px 6px"}}>{grp(A,side(A))}{grp(B,side(B))}{grp(null,rest)}</div>}
+  </div>;})}</div>;}
 function SimParis({bets,U,onOpen}){const [open,setOpen]=useState({});
  const months=useMemo(()=>{const M={};[...bets].sort((a,b)=>String(b.datetime||"").localeCompare(String(a.datetime||""))).forEach(b=>{const d=(()=>{const k=toDateKey(b.datetime);if(k&&/^\d{4}-\d{2}-\d{2}$/.test(k))return k;const y=b._x&&b._x.day;return y&&/^\d{4}-\d{2}-\d{2}/.test(y)?String(y).slice(0,10):localYMD(new Date());})();const m=d.slice(0,7);(M[m]=M[m]||{})[d]=(M[m][d]||[]);M[m][d].push(b);});return Object.entries(M);},[bets]);
  const tot=L=>{const s=L.filter(b=>b.status==="won"||b.status==="lost");const w=s.filter(b=>b.status==="won").length;return {p:s.reduce((a,b)=>a+(Number(b.profit)||0),0),w,l:s.length-w,n:L.length};};
@@ -7271,7 +7293,7 @@ function SimParis({bets,U,onOpen}){const [open,setOpen]=useState({});
     <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 14px",background:"rgba(255,255,255,.03)",borderTop:"1px solid #1F2937",fontSize:12.5}}>
      <b style={{flex:1,color:"#cbd5e1",textTransform:"capitalize"}}>{new Date(d+"T12:00:00").toLocaleDateString("fr-CA",{weekday:"short",day:"numeric",month:"short"})}</b>
      <span style={{color:"#9ca3af"}}>{td.w}-{td.l}{L.length-td.w-td.l>0?" · "+(L.length-td.w-td.l)+" en cours":""}</span><b style={{color:td.p>=0?"#22C55E":"#EF4444"}}>{fmtM(td.p,U)}</b></div>
-    <div className="stat-bloc" style={{padding:"6px 8px"}}>{L.map(b=><BetRow key={b.id} bet={b} unit={U} onOpen={onOpen}/>)}</div></div>;})}
+    <SimMatches L={L} U={U} onOpen={onOpen}/></div>;})}
   </div>;})}</div>;}
 function SimulationTab({allPlayers={},onStats,cap=1000,realBets=EMPTY_ARR}){
  const per="all";const [S,up]=useSimSet();const U=S.units?"U":CUR;
