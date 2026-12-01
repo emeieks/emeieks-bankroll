@@ -6643,11 +6643,18 @@ function ClubLinks({showToast}){const [clubs,setClubs]=useSiteClubs();const [A,s
 // ── Réglages : ce que le bot (PrizePicks / Betby) ne reconnaît pas ──
 function BotUnmatched({allPlayers,teamLogos,showToast}){const [tab,setTab]=useState("j");const [clubs]=useSiteClubs();const [raw,setRaw]=useState(null);const [sel,setSel]=useState(null);const [tgt,setTgt]=useState(null);const [,force]=useState(0);
  useEffect(()=>{if(tab!=="c"||raw)return;(async()=>{await loadTeamLink();await loadClubAlias();let a=[],b=[];
-  try{a=await cloudDb("betby_props?select=game,match&limit=5000")||[];}catch(e){}try{b=await cloudDb("cut_history?select=game,team&source=eq.pp&order=at.desc&limit=5000")||[];}catch(e){}
-  const m=new Map();const add=(g,t,src)=>{t=String(t||"").trim();g=GNORM(g||"");if(!t||!g)return;const k=g+":"+teamKey(t);const o=m.get(k)||{game:g,name:t,src:new Set()};o.src.add(src);m.set(k,o);};
-  a.forEach(r=>String(r.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).forEach(t=>add(r.game,t,"Betby")));b.forEach(r=>add(r.game,r.team,"PrizePicks"));
-  setRaw([...m.values()]);})();},[tab,raw]);
- const known=c=>clubs.some(x=>x.game===c.game&&teamKey(x.name)===teamKey(c.name))||(TEAM_LINK&&TEAM_LINK[tlKey(c.game,c.name)]);
+  const since=new Date(Date.now()-72*3600e3).toISOString().slice(0,19)+"Z";try{a=[...(await cloudDb("betby_props?select=game,match&limit=5000")||[]),...(await cloudDb("cut_history?source=eq.betby&at=gte."+since+"&select=game,team,match&limit=8000")||[])];}catch(e){}try{b=await cloudDb("cut_history?select=game,team,match&source=eq.pp&at=gte."+since+"&order=at.desc&limit=8000")||[];}catch(e){}
+  // Non reconnu = nom différent entre Betby et PrizePicks pour le MÊME match (l'adversaire est reconnu, lui pas)
+  const near=(k,S)=>!!k&&[...S].some(o=>o===k||(k.length>=3&&o.length>=3&&(o.includes(k)||k.includes(o))));
+  const BB={},PPk={},PPn={},BBn={},out=new Map();
+  a.forEach(r=>{const g=GNORM(r.game);let T=String(r.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).map(t=>t.trim()).filter(Boolean);if(r.team&&T.length===1)T=[String(r.team).trim(),T[0]];(BB[g]=BB[g]||new Set());(BBn[g]=BBn[g]||new Set());T.forEach(t=>{BB[g].add(teamKey(t));BBn[g].add(t);});(r._T=T);});
+  b.forEach(r=>{const g=GNORM(r.game);(PPk[g]=PPk[g]||new Set()).add(teamKey(r.team));(PPn[g]=PPn[g]||new Set()).add(String(r.team||"").trim());});
+  const add=(g,t,src,opts)=>{const k=g+":"+teamKey(t);if(!t||out.has(k)||(TEAM_LINK&&TEAM_LINK[tlKey(g,t)]))return;out.set(k,{game:g,name:t,src:new Set([src]),opts});};
+  b.forEach(r=>{const g=GNORM(r.game);const t=String(r.team||"").trim(),o=teamKey(r.match);if(!t||!BB[g])return;if(near(o,BB[g])&&!near(teamKey(t),BB[g]))add(g,t,"PrizePicks",[...(BBn[g]||[])]);});
+  a.forEach(r=>{const g=GNORM(r.game);if(!PPk[g]||(r._T||[]).length!==2)return;const [A,B]=r._T;const ia=near(teamKey(A),PPk[g]),ib=near(teamKey(B),PPk[g]);
+   if(ia&&!ib)add(g,B,"Betby",[...(PPn[g]||[])]);if(ib&&!ia)add(g,A,"Betby",[...(PPn[g]||[])]);});
+  setRaw([...out.values()]);})();},[tab,raw]);
+ const known=c=>!!(TEAM_LINK&&TEAM_LINK[tlKey(c.game,c.name)]);
  const list=(raw||[]).filter(c=>!known(c)).sort((x,y)=>x.game.localeCompare(y.game)||x.name.localeCompare(y.name));
  const link=async()=>{await saveTeamLink(sel.game,sel.name,tgt.name);showToast&&showToast("✓ "+sel.name+" → "+tgt.name+" (lié pour toujours)");setSel(null);setTgt(null);force(x=>x+1);};
  const T=(k,l)=><button onClick={()=>setTab(k)} style={{flex:1,height:38,borderRadius:10,border:"none",background:tab===k?"#7c3aed":"transparent",color:tab===k?"#fff":"#9ca3af",fontWeight:800,fontSize:13.5,cursor:"pointer"}}>{l}</button>;
@@ -6659,7 +6666,7 @@ function BotUnmatched({allPlayers,teamLogos,showToast}){const [tab,setTab]=useSt
     <button onClick={()=>{setSel(on?null:c);setTgt(null);}} style={{width:"100%",display:"flex",alignItems:"center",gap:8,padding:"10px 2px",background:"transparent",border:"none",color:"#e5e7eb",cursor:"pointer",fontSize:14,textAlign:"left"}}>
      <span style={{width:16,height:16,borderRadius:"50%",background:"#E0533F",color:"#fff",font:"900 11px Inter,sans-serif",display:"inline-flex",alignItems:"center",justifyContent:"center"}}>!</span>
      <b style={{flex:1}}>{c.name}</b><span style={{fontSize:11,color:"#9ca3af"}}>{c.game} · {[...c.src].join(" + ")}</span></button>
-    {on&&<div style={{padding:"0 0 12px"}}><ClubFind clubs={clubs.filter(x=>x.game===c.game)} value={tgt} onPick={setTgt} label={"Chercher le club du site ("+c.game+")"}/>
+    {on&&<div style={{padding:"0 0 12px"}}><ClubFind clubs={[...new Map([...clubs.filter(x=>x.game===c.game),...(c.opts||[]).map(n=>({name:n,game:c.game}))].map(x=>[teamKey(x.name),x])).values()]} value={tgt} onPick={setTgt} label={"Même club chez "+([...c.src][0]==="Betby"?"PrizePicks":"Betby")+" ("+c.game+")"}/>
      <button disabled={!tgt} onClick={link} style={{width:"100%",height:42,marginTop:8,borderRadius:11,border:"none",background:tgt?"#22C55E":"#1f2937",color:tgt?"#05210f":"#6b7280",fontWeight:900,fontSize:14,cursor:tgt?"pointer":"default"}}>Lier</button></div>}
    </div>;}))}
  </div>;}
@@ -8380,7 +8387,9 @@ const [suiviOpen,setSuiviOpen]=useState({ev:true,res:true,roster:false,tournois:
  const isMuted=a=>evMute.some(m=>String(m.map)===String(a.map)&&muteMatch(m.match,a.match));
  // mêmes règles que la liste : aujourd'hui, ou encore ouvert jusqu'à 3 h après le début ; pas en silence
  const evTs=a=>new Date(/^\d+$/.test(String(a.start||""))?Number(a.start)*(Number(a.start)<1e12?1000:1):a.start).getTime();
- const evVis=a=>{if(isMuted(a))return false;const t=evTs(a);if(!isNaN(t)&&new Date(t).toDateString()===new Date().toDateString())return true;return a.status==="new"&&(isNaN(t)||t>Date.now()-3*3600e3);};
+ // Bot EV : seulement les bets encore valides (pas expirés) ET qui passent ta table (jamais les paris Simulation)
+ const evRuleOk=a=>simRuleOk({game:a.game,side:a.side,odds:a.book_odds,edge:a.edge,pp_maps:String(a.pp_maps||"").replace(/^Map\s*/i,""),pp_line:a.pp_line,stat:a.stat});
+ const evVis=a=>{if(isMuted(a))return false;if(a.status==="expired"||a.status==="ignored")return false;if(!evRuleOk(a))return false;const t=evTs(a);if(!isNaN(t)&&new Date(t).toDateString()===new Date().toDateString())return true;return a.status==="new"&&(isNaN(t)||t>Date.now()-3*3600e3);};
  useEffect(()=>{const h=()=>loadMute();window.addEventListener("emeieks-mute",h);return()=>window.removeEventListener("emeieks-mute",h);},[loadMute]);
  const loadEv=useCallback(async()=>{try{const since=new Date(Date.now()-36*3600e3).toISOString();const r=await cloudDb("ev_alerts?or=(status.eq.new,and(status.in.(expired,added),created_at.gte."+since+"))&order=edge.desc&limit=300");{const n=Array.isArray(r)?r:[];setEvAlerts(p=>sameJ(p,n)?p:n);}setEvErr(e=>e?"":e);}catch(e){const m=String(e.message||e).slice(0,120);setEvErr(x=>x===m?x:m);}},[]);
  useEffect(()=>{loadEv();const i=setInterval(()=>{if(!document.hidden)loadEv();},120000);return()=>clearInterval(i);},[loadEv]);
@@ -13840,7 +13849,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
    {!evErr&&!evAlerts.length&&<div style={{padding:"24px 10px",textAlign:"center",color:"#6b7280",fontSize:13}}>Aucun bet</div>}
    {(()=>{const tms=a=>{const t=new Date(/^\d+$/.test(String(a.start||""))?Number(a.start)*(Number(a.start)<1e12?1000:1):a.start).getTime();return isNaN(t)?9e15:t;};
     const today=new Date().toDateString();const dayOf=a=>{const t=new Date(/^\d+$/.test(String(a.start||""))?Number(a.start)*(Number(a.start)<1e12?1000:1):(a.start||a.created_at));return isNaN(t)?today:t.toDateString();};
-    const list=evAlerts.filter(a=>!isMuted(a)&&(dayOf(a)===today||(a.status==="new"&&(()=>{const t=new Date(/^\d+$/.test(String(a.start||""))?Number(a.start)*(Number(a.start)<1e12?1000:1):a.start).getTime();return isNaN(t)||t>Date.now()-3*3600e3;})()))&&(evFilter==="all"||(a.status==="new"&&isNew(a)))).slice().sort((x,y)=>evSort==="time"?(tms(x)-tms(y))||(y.edge-x.edge):(y.edge-x.edge)||(tms(x)-tms(y)));
+    const list=evAlerts.filter(a=>evVis(a)&&!isMuted(a)&&(dayOf(a)===today||(a.status==="new"&&(()=>{const t=new Date(/^\d+$/.test(String(a.start||""))?Number(a.start)*(Number(a.start)<1e12?1000:1):a.start).getTime();return isNaN(t)||t>Date.now()-3*3600e3;})()))&&(evFilter==="all"||(a.status==="new"&&isNew(a)))).slice().sort((x,y)=>evSort==="time"?(tms(x)-tms(y))||(y.edge-x.edge):(y.edge-x.edge)||(tms(x)-tms(y)));
     const ORDER=["CS2","Dota2","LoL","Valorant"];const games=[...new Set(list.map(a=>GL[a.game]||a.game))].sort((x,y)=>ORDER.indexOf(x)-ORDER.indexOf(y));
     const NAMES={CS2:"Counter-Strike 2",Dota2:"Dota 2",LoL:"League of Legends",Valorant:"Valorant"};
     // vraies couleurs des jeux : [fond foncé, accent]
