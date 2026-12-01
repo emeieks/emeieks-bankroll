@@ -5195,6 +5195,31 @@ function muteMatch(mt,bm){const sp=x=>String(x||"").replace(/\s*MAPS?\s*\d.*$/i,
  return A.every(x=>B.some(y=>eq(x,y)));}
 const BellIc=({off,s=16})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
  <path d="M18 8a6 6 0 0 0-9.33-5"/><path d="M6 8c0 7-3 9-3 9h13"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>{off?<path d="M2 2l20 20"/>:<path d="M18 8c0 3 .5 5 1.2 6.5"/>}{off?null:<path d="M6 8a6 6 0 0 1 3-5.2"/>}</svg>;
+// Board : en tapant un joueur → ses 3 dernières props PrizePicks + la ligne Betby du même match
+function PlayerLast3({q,allPlayers={}}){const [d,setD]=useState(null);const n=cutNorm(q);
+ useEffect(()=>{let ok=true;setD(null);const t=setTimeout(async()=>{try{
+   const pp=await cloudDb("cut_history?source=eq.pp&pkey=ilike.*"+encodeURIComponent(n)+"*&select=pkey,player,game,stat,maps,line,team,match,start,at&order=at.desc&limit=200")||[];
+   const seen=new Set();const L=[];for(const r of pp){const k=r.pkey+"|"+r.stat+"|"+r.maps+"|"+String(r.start||"").slice(0,10);if(seen.has(k))continue;seen.add(k);L.push(r);if(L.length>=3)break;}
+   let bb=[];if(L.length){const pk=L[0].pkey;try{bb=await cloudDb("betby_props?pkey=eq."+encodeURIComponent(pk)+"&select=pkey,stat,map,line,odds_over,odds_under,match,start&limit=200")||[];}catch(e){}}
+   if(ok)setD({L,bb});}catch(e){if(ok)setD({L:[],bb:[]});}},350);return()=>{ok=false;clearTimeout(t);};},[n]);
+ if(!d)return <div style={{fontSize:12,color:"#6b7280",margin:"-4px 2px 10px"}}>Recherche…</div>;
+ if(!d.L.length)return null;
+ const pl=d.L[0];const P=Object.values(allPlayers||{}).find(p=>p&&cutNorm(p.name)===pl.pkey);
+ return <div style={{background:"#111827",border:"1px solid rgba(167,139,250,.25)",borderRadius:14,padding:"12px 12px 6px",marginBottom:12}}>
+  <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:6}}>
+   {P&&P.photo?<img src={P.photo} alt="" style={{width:36,height:36,borderRadius:10,objectFit:"cover"}}/>:<GameLogo game={GNORM(pl.game)} size={28}/>}
+   <div style={{flex:1,minWidth:0}}><b style={{fontSize:15.5,color:"#fff"}}>{pl.player}</b><div style={{fontSize:11.5,color:"#9ca3af"}}>3 dernières props PrizePicks</div></div></div>
+  {d.L.map((r,i)=>{const per=Number(r.line)/(String(r.maps).split("+").length||1);const B=d.bb.filter(x=>x.stat===r.stat).sort((a,b)=>Number(a.map)-Number(b.map));
+   return <div key={i} style={{padding:"9px 0",borderTop:"1px solid #1F2937"}}>
+    <div style={{display:"flex",alignItems:"baseline",gap:8}}>
+     <b style={{fontSize:16,color:"#fff",fontVariantNumeric:"tabular-nums"}}>{r.line}</b>
+     <span style={{fontSize:12.5,color:"#cbd5e1",fontWeight:700}}>Map {r.maps} · {r.stat==="headshots"?"HS":"Kills"}</span>
+     <span style={{fontSize:11.5,color:"#6b7280"}}>({per.toFixed(1)}/map)</span>
+     <span style={{marginLeft:"auto",fontSize:11.5,color:"#9ca3af"}}>{r.start?new Date(r.start).toLocaleDateString("fr-CA",{day:"numeric",month:"short"}):""}</span></div>
+    <div style={{fontSize:11.5,color:"#6b7280",marginTop:2}}>{r.team||""}{r.match?" vs "+r.match:""}</div>
+    {i===0&&B.length>0&&<div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:6}}>{B.map((x,j)=><span key={j} style={{fontSize:12,fontWeight:700,color:"#e5e7eb",background:"#0b1120",border:"1px solid #1F2937",borderRadius:8,padding:"4px 8px"}}>Betby M{x.map} <b>{x.line}</b>{x.odds_under?<span style={{color:"#f87171"}}> U {Number(x.odds_under).toFixed(2)}</span>:null}{x.odds_over?<span style={{color:"#86efac"}}> O {Number(x.odds_over).toFixed(2)}</span>:null}</span>)}</div>}
+   </div>;})}
+ </div>;}
 function PPBoard({allPlayers={},teamLogos={},focus=null}){
  const [mutes,setMutes]=useState([]);const [bellK,setBellK]=useState(null);
  const loadM=useCallback(async()=>{try{const since=new Date(Date.now()-12*3600e3).toISOString().slice(0,19)+"Z";const r=await cloudDb("ev_mute?select=key,match,map&created_at=gte."+since);setMutes(Array.isArray(r)?r:[]);}catch(e){}},[]);
@@ -5258,10 +5283,11 @@ function PPBoard({allPlayers={},teamLogos={},focus=null}){
     {(()=>{const L=Object.values(ots);if(!L.length)return null;const n=L.filter(x=>x.ot).length;return <span title="Maps marquées en overtime / maps marquées" style={{marginLeft:8,fontSize:11.5,fontWeight:800,color:"#fbbf24",padding:"2px 7px",borderRadius:6,background:"rgba(251,191,36,.1)"}}>OT {n}/{L.length} · {Math.round(n/L.length*100)}%</span>;})()}</span>
    <button onClick={()=>setOrd(o=>o==="asc"?"desc":"asc")} style={{height:32,padding:"0 10px",borderRadius:9,border:"1px solid rgba(255,255,255,.08)",background:"transparent",color:"#cbd5e1",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"Inter,sans-serif"}}>Heure {ord==="asc"?"↑":"↓"}</button>
 </div>
-  <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:8,marginBottom:2}}>{calDays.map(d=>{const on=d===selD;const n=matches.filter(m=>dOf(m)===d).length;const dt=new Date(d+"T12:00:00");
-   return <button key={d} onClick={()=>setSelD(d)} aria-pressed={on} style={{flex:"0 0 auto",minWidth:58,padding:"6px 8px",borderRadius:10,border:"1px solid "+(on?"#7C3AED":"rgba(255,255,255,.08)"),background:on?"rgba(124,58,237,.22)":"#0B1220",color:on?"#fff":d<todayD?"#6b7280":"#cbd5e1",cursor:"pointer",fontFamily:"Inter,sans-serif",textAlign:"center"}}>
-    <div style={{fontSize:10.5,fontWeight:800,textTransform:"uppercase"}}>{d===todayD?"Auj.":dt.toLocaleDateString("fr-FR",{weekday:"short"}).replace(".","")}</div><div style={{fontSize:15,fontWeight:900}}>{dt.getDate()}</div><div style={{fontSize:10,color:on?"#c4b5fd":"#6b7280",fontWeight:700}}>{n||"–"}</div></button>;})}</div>
-  <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Équipe, joueur ou tournoi" aria-label="Rechercher" style={{width:"100%",boxSizing:"border-box",height:36,borderRadius:9,border:"1px solid #1F2937",background:"#0B1220",color:"#fff",fontSize:13,padding:"0 10px",marginBottom:8,fontFamily:"Inter,sans-serif"}}/>
+  <div style={{display:"flex",gap:4,overflowX:"auto",padding:4,marginBottom:10,borderRadius:14,background:"#0B1220",border:"1px solid rgba(255,255,255,.06)"}}>{calDays.map(d=>{const on=d===selD;const n=matches.filter(m=>dOf(m)===d).length;const dt=new Date(d+"T12:00:00");
+   return <button key={d} onClick={()=>{setSelD(d);setQ("");}} aria-pressed={on} aria-label={dt.toLocaleDateString("fr-CA",{weekday:"long",day:"numeric",month:"long"})} style={{flex:"1 0 48px",padding:"7px 0 6px",borderRadius:10,border:"none",background:on?"#7C3AED":"transparent",color:on?"#fff":d<todayD?"#4b5563":"#cbd5e1",cursor:"pointer",fontFamily:"Inter,sans-serif",display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
+    <span style={{fontSize:10.5,fontWeight:800,textTransform:"uppercase",opacity:on?.9:.7}}>{d===todayD?"Auj.":dt.toLocaleDateString("fr-FR",{weekday:"short"}).replace(".","")}</span><span style={{fontSize:17,fontWeight:900,lineHeight:1}}>{dt.getDate()}</span><span style={{width:5,height:5,borderRadius:"50%",background:n?(on?"#fff":"#22C55E"):"transparent"}}/></button>;})}</div>
+  <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Joueur, équipe ou tournoi" aria-label="Rechercher" style={{width:"100%",boxSizing:"border-box",height:42,borderRadius:12,border:"1px solid #1F2937",background:"#0B1220",color:"#fff",fontSize:16,padding:"0 12px",marginBottom:10,fontFamily:"Inter,sans-serif"}}/>
+  {q&&q.trim().length>=2&&<PlayerLast3 q={q} allPlayers={allPlayers}/>}
   {!rows&&<div style={{fontSize:12,color:"#6b7280"}}>Chargement…</div>}
   {rows&&!shown.length&&<div style={{fontSize:12,color:"#6b7280",padding:"4px 2px"}}>Aucun match PrizePicks pour l'instant.</div>}
   {(()=>{const byT={};shown.forEach(m=>{(byT[m.tour||""]=byT[m.tour||""]||[]).push(m);});const order=Object.keys(byT).sort((a,b)=>(a?0:1)-(b?0:1)||a.localeCompare(b));
@@ -5304,8 +5330,7 @@ function PPBoard({allPlayers={},teamLogos={},focus=null}){
       {has3&&<span title="Cuts Map 3 disponibles" style={{flexShrink:0,width:18,height:18,borderRadius:9,background:"#3b82f6",color:"#fff",fontSize:12,fontWeight:900,display:"inline-flex",alignItems:"center",justifyContent:"center"}}>!</span>}
      </span>
 
-     {(()=>{const pk=[A,B].map(teamKey).sort().join("~");const n=mutes.filter(x=>x.key.startsWith(pk+"|")).length;return <span role="button" tabIndex={0} aria-label="Couper les notifs" title="Couper les notifs d'une map" onClick={e=>{e.stopPropagation();setBellK(k=>k===m.k?null:m.k);}}
-       style={{display:"inline-flex",alignItems:"center",gap:3,height:26,padding:"0 7px",borderRadius:8,flexShrink:0,cursor:"pointer",color:n?"#c4b5fd":"#6b7280",background:n?"rgba(124,58,237,.16)":"transparent",border:"1px solid "+(n?"rgba(167,139,250,.45)":"rgba(255,255,255,.08)")}}><BellIc off={!!n} s={14}/>{n?<span style={{fontSize:11,fontWeight:800}}>{n}</span>:null}</span>;})()}
+
      {(()=>{const t=tsOf(m.start);const started=t&&t<=Date.now();const lab=m.live?"LIVE":started?"Terminé":fmtT(m.start);return <span style={{fontSize:11.5,fontWeight:800,color:m.live?"#f43f5e":started?"#6b7280":"#eab308",padding:m.live||started?"2px 7px":0,borderRadius:6,background:m.live?"rgba(244,63,94,.12)":started?"rgba(255,255,255,.05)":"transparent"}}>{lab}</span>;})()}
      <span style={{color:"#6b7280",transform:open?"rotate(180deg)":"none",transition:"transform .2s"}}>▾</span></button>
     {bellK===m.k&&(()=>{const pk=[A,B].map(teamKey).sort().join("~");return <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",padding:"0 12px 10px"}}>
@@ -13751,27 +13776,23 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
    sub={evAlerts.filter(evVis).length+" bet"+(evAlerts.filter(evVis).length>1?"s":"")+" aujourd'hui"}
    open={suiviOpen.ev} onClick={()=>{setSuiviOpen(s=>({...s,ev:!s.ev}));try{localStorage.setItem("ev_seen",String(Date.now()));}catch(e){}}}/>
   {suiviOpen.ev&&<div style={{...SV_BODY,padding:0}}>
-   {/* Tableau de bord (look B) : 3 cases de chiffres, refresh sous chaque heure, SIM + Cibler en haut à droite */}
-   <div style={{margin:"12px 12px 10px",padding:"12px",borderRadius:14,background:"linear-gradient(135deg,rgba(124,58,237,.28),rgba(124,58,237,.06) 55%,rgba(15,21,36,0))",border:"1px solid rgba(167,139,250,.18)"}}>
-    <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:10}}>
-     <span style={{fontSize:10.5,fontWeight:900,padding:"3px 8px",borderRadius:6,background:running?"rgba(251,191,36,.15)":evRun&&evRun.status==="error"?"rgba(239,68,68,.15)":"rgba(34,197,94,.15)",color:running?"#fde68a":evRun&&evRun.status==="error"?"#fca5a5":"#86efac"}}>● {running?"EN COURS":evRun&&evRun.status==="error"?"ERREUR":"EN LIGNE"}</span>
-     <div style={{flex:1}}/><SimBtn/><FocusBtn/></div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:6}}>
-     {(()=>{const nB=evAlerts.filter(evVis).length;const tile={background:"rgba(7,11,22,.55)",borderRadius:12,padding:"9px 10px",minWidth:0};const lab={fontSize:10,fontWeight:800,color:"#8b93a7",letterSpacing:".6px"};
-      const rf=(betby)=><button disabled={running||!evGames.length} onClick={()=>evLaunch(betby)} style={{marginTop:3,padding:0,border:"none",background:"none",color:running||!evGames.length?"#4b5563":"#22C55E",fontSize:11.5,fontWeight:800,cursor:running?"default":"pointer",fontFamily:"Inter,sans-serif"}}>{running?"…":"↻ refresh"}</button>;
-      return <><div style={tile}><div style={lab}>BETS</div><div style={{fontSize:22,fontWeight:900,color:"#fff",lineHeight:1.15}}>{nB}</div>{nNew>0&&<div style={{fontSize:11,fontWeight:800,color:"#86efac"}}>{nNew} nouveau{nNew>1?"x":""}</div>}</div>
-       <div style={tile}><div style={lab}>BETBY</div><div style={{fontSize:17,fontWeight:900,color:"#fff",lineHeight:1.3}}>{botSt?hhmm(botSt.betby_at)||"–":"–"}</div>{rf(true)}</div>
-       <div style={tile}><div style={lab}>APIFY</div><div style={{fontSize:17,fontWeight:900,color:"#fff",lineHeight:1.3}}>{botSt?hhmm(botSt.apify_at)||"–":"–"}</div>{rf(false)}</div></>;})()}
-    </div>
+   {/* Bot EV : bets + gros bouton Apify (Betby se lance sur le PC) */}
+   <div style={{margin:"12px 12px 10px",display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1.6fr)",gap:8}}>
+    {(()=>{const nB=evAlerts.filter(evVis).length;return <>
+     <div style={{background:"#0b1120",border:"1px solid rgba(255,255,255,.07)",borderRadius:16,padding:"12px 14px"}}>
+      <div style={{fontSize:10.5,fontWeight:800,color:"#8b93a7",letterSpacing:".6px"}}>BETS</div>
+      <div style={{fontSize:30,fontWeight:900,color:"#fff",lineHeight:1.1}}>{nB}</div>
+      <div style={{fontSize:11.5,fontWeight:700,color:nNew?"#86efac":"#6b7280"}}>{nNew?nNew+" nouveau"+(nNew>1?"x":""):"Betby "+(botSt?hhmm(botSt.betby_at)||"–":"–")}</div></div>
+     <button disabled={running||!evGames.length} onClick={()=>evLaunch(false)} aria-label="Lancer PrizePicks (Apify)" style={{borderRadius:16,border:"none",cursor:running?"default":"pointer",padding:"12px 14px",textAlign:"left",display:"flex",flexDirection:"column",justifyContent:"space-between",
+      background:running?"linear-gradient(135deg,#78350f,#92400e)":"linear-gradient(135deg,#7c3aed,#6366f1)",color:"#fff",boxShadow:running?"none":"0 8px 22px rgba(124,58,237,.35)",fontFamily:"Inter,sans-serif"}}>
+      <span style={{display:"flex",alignItems:"center",gap:8,fontSize:17,fontWeight:900}}><span style={{fontSize:20,display:"inline-block",animation:running?"spin 1s linear infinite":"none"}}>↻</span>{running?"Apify en cours…":"Lancer Apify"}</span>
+      <span style={{fontSize:12,fontWeight:700,opacity:.85}}>PrizePicks · dernier {botSt?hhmm(botSt.apify_at)||"–":"–"}</span></button></>;})()}
    </div>
    {evRun&&evRun.log&&evRunning&&<div style={{padding:"0 14px 10px"}}><EvConsole text={evRun.log} live={evRunning}/></div>}
-   <GuardPanel/>
    <div style={{display:"flex",gap:4,margin:"0 14px 10px",padding:3,borderRadius:12,background:"rgba(255,255,255,.04)",border:"1px solid rgba(255,255,255,.06)"}}>
-    {[["bets","Bets"+(evAlerts.filter(evVis).length?" "+evAlerts.filter(evVis).length:"")],["board","Board"],["joueur","Joueur"],["outils","Outils"]].map(([k,l])=><button key={k} onClick={()=>setEvTab(k)} style={{flex:1,height:34,borderRadius:9,border:"none",background:evTab===k?"#7c3aed":"transparent",color:evTab===k?"#fff":"#9ca3af",fontWeight:800,fontSize:13,cursor:"pointer",fontFamily:"Inter,sans-serif"}}>{l}</button>)}
+    {[["bets","Bets"+(evAlerts.filter(evVis).length?" "+evAlerts.filter(evVis).length:"")],["board","Board"]].map(([k,l])=><button key={k} onClick={()=>setEvTab(k)} style={{flex:1,height:34,borderRadius:9,border:"none",background:evTab===k?"#7c3aed":"transparent",color:evTab===k?"#fff":"#9ca3af",fontWeight:800,fontSize:13,cursor:"pointer",fontFamily:"Inter,sans-serif"}}>{l}</button>)}
    </div>
    {evTab==="board"&&<PPBoard allPlayers={allPlayers} teamLogos={teamLogos} focus={evFocus}/>}
-   {evTab==="joueur"&&<CutSearch allPlayers={allPlayers} teamLogos={teamLogos}/>}
-   {evTab==="outils"&&<><BotLauncher/><MapPhotos showToast={showToast}/><MLStats bets={seasonBets}/><CutCheck allPlayers={allPlayers} teamLogos={teamLogos}/><AliasManager allPlayers={allPlayers} teamLogos={teamLogos}/></>}
    {evTab==="bets"&&<>
    {evErr&&<div style={{padding:12,color:"#EF4444",fontSize:12.5}}>Table ev_alerts inaccessible : {evErr}</div>}
    <div style={{display:"flex",gap:5,padding:"10px 14px",borderBottom:"1px solid "+SV.line,alignItems:"center",flexWrap:"wrap"}}>
