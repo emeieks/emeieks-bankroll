@@ -7238,25 +7238,30 @@ function simMoney(raw,cap,S,real,seen,ots){
  raw.forEach(x=>{(byDay[x.day||""]=byDay[x.day||""]||[]).push(x);});
  const _rk=(p,m,ou,d)=>cutNorm(p)+"|"+String(m||"").replace(/\D/g,"")+"|"+String(ou||"").toLowerCase()+"|"+d;
  // +BET : tu as pris ce joueur·map·côté dans Mes Paris → Under : toutes les lignes ≤ ta ligne · Over : toutes les lignes ≥ ta ligne
- const realK=new Map();(real||[]).forEach(b=>{const d=toDateKey(b.datetime);const L=Number((String(b.description||"").match(/\d+(?:[.,]\d+)?/)||[""])[0].replace(",","."));if(!d||isNaN(L))return;
-  [-1,0,1].forEach(n=>{const k=_rk(b.player,b.mapTag,b.overUnder,localYMD(new Date(new Date(d+"T12:00:00").getTime()+n*864e5)));(realK.get(k)||realK.set(k,[]).get(k)).push(L);});});
+ const realK=new Map();let _nr=0;(real||[]).forEach(b=>{const d=toDateKey(b.datetime)||(b.updatedAt?localYMD(new Date(b.updatedAt)):"");const L=Number((String(b.description||"").match(/\d+(?:[.,]\d+)?/)||[""])[0].replace(",","."));if(!d||isNaN(L))return;
+  _nr++;const pn=(typeof BET_ALIAS!=="undefined"&&BET_ALIAS[cutNorm(b.player)])||b.player;
+  [-2,-1,0,1,2].forEach(n=>{[b.player,pn].forEach(pp=>{const k=_rk(pp,b.mapTag,b.overUnder,localYMD(new Date(new Date(d+"T12:00:00").getTime()+n*864e5)));(realK.get(k)||realK.set(k,[]).get(k)).push(L);});});});
+ let _hit=0;
  let bk=C;const out=[];
  Object.keys(byDay).sort().forEach(d=>{const u=(S.compound?bk:C)/100;let dp=0;
   byDay[d].forEach(x=>{const pct=Number(x.stake_pct)||(Math.max(.5,Number(x.edge)||0)+(x.stat==="headshots"?.25:0));const b=potToBet(x);
    const st=b.status,o=Number(x.odds)||0;const pU=st==="won"?pct*(o-1):st==="lost"?-pct:0;const p$=pU*u;dp+=st==="won"||st==="lost"?p$:0;
    const tg=[];const T=S.tags;if(x.is_ev){if(T.bot.on)tg.push(T.bot);}else if(T.sim.on)tg.push(T.sim);{const Ls=realK.get(_rk(b.player,x.map,x.side,String(x.start&&!isNaN(new Date(x.start))?localYMD(new Date(x.start)):x.day||"").slice(0,10)));const ln=Number(x.line);
-    if(Ls&&T.bet.on&&Ls.some(L=>x.side==="under"?ln<=L+1e-9:ln>=L-1e-9))tg.push(T.bet);}
+    if(Ls&&T.bet.on&&Ls.some(L=>x.side==="under"?ln<=L+1e-9:ln>=L-1e-9)){tg.push(T.bet);_hit++;}
+    else if(Ls&&!window.__betMiss)window.__betMiss={sim:b.player+" M"+x.map+" "+x.side+" "+ln,mine:Ls.join("/")};}
    if(x.mode==="live"&&T.live.on)tg.push(T.live);if(x.mode==="draft"&&T.draft.on)tg.push(T.draft);if(seen&&x.at&&new Date(x.at).getTime()>seen&&st==="pending"&&T.neu.on)tg.push(T.neu);
    if(ots&&T.ot.on){const [A,B]=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i);const pr=rsPair(A,B);const st=x.start&&!isNaN(new Date(x.start))?new Date(x.start):new Date((x.day||"")+"T12:00:00");
     if([-1,0,1].some(n=>{const d=rsDay(new Date(st.getTime()+n*864e5));return ots.has(pr+"|"+d+"|"+x.map)||ots.has(pr+"|"+d+"|m"+x.map);}))tg.push(T.ot);}
    out.push({...b,isLive:false,tags:tg,_x:x,_pct:pct,_u:u,stake:S.units?Math.round(pct*100)/100:Math.round(pct*u*100)/100,profit:S.units?pU:p$,_p$:p$});});
   bk+=dp;});
+ try{window.__betDiag={mine:_nr,hit:_hit};}catch(e){}
  return {bets:out,bk};}
 function SimSettings({S,up,cap}){const Row=({on,onClick,t,sub})=><button onClick={onClick} style={{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"12px 14px",background:"transparent",border:"none",borderTop:"1px solid #1F2937",color:"#e5e7eb",cursor:"pointer",textAlign:"left"}}>
   <span style={{flex:1}}><b style={{fontSize:14.5}}>{t}</b></span>
   <span style={{width:44,height:26,borderRadius:13,background:on?"#7c3aed":"#374151",position:"relative",flexShrink:0}}><span style={{position:"absolute",top:3,left:on?21:3,width:20,height:20,borderRadius:"50%",background:"#fff",transition:"left .15s"}}/></span></button>;
  return <div style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderRadius:16,overflow:"hidden"}}>
   <div style={{padding:"12px 14px",fontSize:12.5,color:"#9ca3af"}}>Bankroll Simulation = bankroll <b style={{color:"#fff"}}>Saison 2027</b> : {Math.round(Number(cap)||0).toLocaleString("fr-CA")} {CUR} → 1 % = {Math.round((Number(cap)||0))/100} {CUR}</div>
+  <div style={{padding:"0 14px 10px",fontSize:12,color:"#9ca3af"}}>+BET : {(window.__betDiag||{}).mine||0} paris de Mes Paris lus · {(window.__betDiag||{}).hit||0} paris Simulation tagués{window.__betMiss?" · ex. ligne non retenue : Simulation "+window.__betMiss.sim+" / ta ligne "+window.__betMiss.mine:""}</div>
   <Row on={S.units} onClick={()=>up({units:!S.units})} t="Afficher en unités (U)" sub="1 U = 1 % de la bankroll"/>
   <Row on={S.compound} onClick={()=>up({compound:!S.compound})} t="Intérêt composé (visuel)" sub="Chaque jour, 1 % est recalculé sur la bk du début de journée (5 000 → 5 400 : 1 U = 54)"/>
   <div style={{padding:"12px 14px 6px",borderTop:"1px solid #1F2937",fontSize:11,fontWeight:800,color:"#6b7489",letterSpacing:.5}}>TAGS</div>
