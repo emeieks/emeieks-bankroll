@@ -7215,14 +7215,16 @@ function simMoney(raw,cap,S,real,seen,ots){
  {const keep=new Map();[...raw].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||""))).forEach(x=>{const k=[x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match)].join("|");const o=keep.get(k);
    if(!o)keep.set(k,x);else if(x.is_ev&&!o.is_ev)keep.set(k,x);});raw=[...keep.values()];}
  raw.forEach(x=>{(byDay[x.day||""]=byDay[x.day||""]||[]).push(x);});
- const realK=new Set((real||[]).map(b=>cutNorm(b.player)+"|"+String(b.mapTag||"")+"|"+String(b.description||"").match(/[\d.]+/)?.[0]));
+ const _rk=(p,m,ou,d)=>cutNorm(p)+"|"+String(m||"").replace(/\D/g,"")+"|"+String(ou||"").toLowerCase()+"|"+d;
+ const realK=new Set();(real||[]).forEach(b=>{const d=toDateKey(b.datetime);if(!d)return;[-1,0,1].forEach(n=>realK.add(_rk(b.player,b.mapTag,b.overUnder,localYMD(new Date(new Date(d+"T12:00:00").getTime()+n*864e5)))));});
  let bk=C;const out=[];
  Object.keys(byDay).sort().forEach(d=>{const u=(S.compound?bk:C)/100;let dp=0;
   byDay[d].forEach(x=>{const pct=Number(x.stake_pct)||(Math.max(.5,Number(x.edge)||0)+(x.stat==="headshots"?.25:0));const b=potToBet(x);
    const st=b.status,o=Number(x.odds)||0;const pU=st==="won"?pct*(o-1):st==="lost"?-pct:0;const p$=pU*u;dp+=st==="won"||st==="lost"?p$:0;
-   const tg=[];const T=S.tags;if(x.is_ev){if(T.bot.on)tg.push(T.bot);}else if(T.sim.on)tg.push(T.sim);if(realK.has(cutNorm(b.player)+"|"+b.mapTag+"|"+String(x.line))&&T.bet.on)tg.push(T.bet);
+   const tg=[];const T=S.tags;if(x.is_ev){if(T.bot.on)tg.push(T.bot);}else if(T.sim.on)tg.push(T.sim);if(realK.has(_rk(b.player,x.map,x.side,String(x.start&&!isNaN(new Date(x.start))?localYMD(new Date(x.start)):x.day||"").slice(0,10)))&&T.bet.on)tg.push(T.bet);
    if(x.mode==="live"&&T.live.on)tg.push(T.live);if(x.mode==="draft"&&T.draft.on)tg.push(T.draft);if(seen&&x.at&&new Date(x.at).getTime()>seen&&st==="pending"&&T.neu.on)tg.push(T.neu);
-   if(ots&&T.ot.on){const tm=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).map(teamKey).sort().join("~");const k=tm+"|"+String(x.start||x.day||"").slice(0,10)+"|"+x.map;if(ots.has(k))tg.push(T.ot);}
+   if(ots&&T.ot.on){const [A,B]=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i);const pr=rsPair(A,B);const st=x.start&&!isNaN(new Date(x.start))?new Date(x.start):new Date((x.day||"")+"T12:00:00");
+    if([-1,0,1].some(n=>{const d=rsDay(new Date(st.getTime()+n*864e5));return ots.has(pr+"|"+d+"|"+x.map)||ots.has(pr+"|"+d+"|m"+x.map);}))tg.push(T.ot);}
    out.push({...b,isLive:false,tags:tg,_x:x,_pct:pct,_u:u,stake:S.units?Math.round(pct*100)/100:Math.round(pct*u*100)/100,profit:S.units?pU:p$,_p$:p$});});
   bk+=dp;});
  return {bets:out,bk};}
@@ -7397,7 +7399,8 @@ function SimulationTab({allPlayers={},onStats,cap=1000,realBets=EMPTY_ARR}){
  useEffect(()=>{load(false);},[load]);
  useEffect(()=>{const t=setInterval(()=>{if(!document.hidden)load(true);},180000);return()=>clearInterval(t);},[load]);
  const [ots,setOts]=useState(null);
- useEffect(()=>{cloudDb("match_ot?ot=eq.true&select=key&limit=5000").then(r=>setOts(new Set((r||[]).map(x=>x.key)))).catch(()=>setOts(new Set()));},[]);
+ useEffect(()=>{Promise.all([cloudDb("map_results?ot=eq.true&select=match_key,map_no&limit=10000").catch(()=>[]),cloudDb("match_ot?ot=eq.true&select=key,match,day,map&limit=5000").catch(()=>[])]).then(([a,b])=>{const S=new Set();
+   (a||[]).forEach(x=>S.add(x.match_key+"|"+x.map_no));(b||[]).forEach(x=>{const [A,B]=String(x.match||"").split(/\s+vs\.?\s+/i);if(x.day)S.add(rsPair(A,B)+"|"+x.day+"|"+x.map);});setOts(S);}).catch(()=>setOts(new Set()));},[]);
  const M=useMemo(()=>raw?simMoney(raw,cap,S,realBets,seen,ots):{bets:[],bk:cap},[raw,cap,S,realBets,seen,ots]);const rows=raw?M.bets:null;
  const L=Array.isArray(rows)?rows:[];
  const settledAll=useMemo(()=>L.filter(b=>b.status==="won"||b.status==="lost"),[L]);
