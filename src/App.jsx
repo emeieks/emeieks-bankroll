@@ -5198,7 +5198,7 @@ const BellIc=({off,s=16})=><svg width={s} height={s} viewBox="0 0 24 24" fill="n
 // Board : en tapant un joueur → ses 3 dernières props PrizePicks + la ligne Betby du même match
 // Bot EV · Historique : les cuts Betby ENVOYÉS par le bot (7 jours), par match, avec « + Mes paris »
 function BotHistory({onAdd}){const [rows,setRows]=useState(null);const [shut,setShut]=useState({});
- useEffect(()=>{const d=localYMD(new Date(Date.now()-7*864e5));cloudDb("pot_bets?is_ev=is.true&day=gte."+d+"&select=key,player,game,stat,side,map,line,odds,edge,pp_line,pp_maps,match,team,start,at,result,tournament,edge,kind&order=at.desc&limit=2000").then(r=>setRows((r||[]).filter(x=>simRuleOk(x)))).catch(()=>setRows([]));},[]);
+ useEffect(()=>{const d=localYMD(new Date(Date.now()-7*864e5));cloudDb("pot_bets?is_ev=is.true&day=gte."+d+"&select=key,player,game,stat,side,map,line,odds,edge,pp_line,pp_maps,match,team,start,at,result,tournament,edge,kind&order=at.desc&limit=2000").then(r=>setRows(r||[])).catch(()=>setRows([]));},[]);
  if(!rows)return <div style={{padding:24,textAlign:"center",color:"#6b7280",fontSize:13}}>Chargement…</div>;
  if(!rows.length)return <div style={{padding:24,textAlign:"center",color:"#6b7280",fontSize:13}}>Aucun cut envoyé par le bot ces 7 derniers jours.</div>;
  const M=[];const ix={};rows.forEach(x=>{const k=simMatchK(x.match)+"|"+String(x.start||x.at||"").slice(0,10);if(!(k in ix)){ix[k]=M.length;M.push({k,x,L:[]});}M[ix[k]].L.push(x);});
@@ -7218,7 +7218,7 @@ function simMoney(raw,cap,S,real,seen,ots){
  Object.keys(byDay).sort().forEach(d=>{const u=(S.compound?bk:C)/100;let dp=0;
   byDay[d].forEach(x=>{const pct=Number(x.stake_pct)||(Math.max(.5,Number(x.edge)||0)+(x.stat==="headshots"?.25:0));const b=potToBet(x);
    const st=b.status,o=Number(x.odds)||0;const pU=st==="won"?pct*(o-1):st==="lost"?-pct:0;const p$=pU*u;dp+=st==="won"||st==="lost"?p$:0;
-   const tg=[];const T=S.tags;if(x.is_ev&&simRuleOk(x)&&T.bot.on)tg.push(T.bot);if(realK.has(cutNorm(b.player)+"|"+b.mapTag+"|"+String(x.line))&&T.bet.on)tg.push(T.bet);
+   const tg=[];const T=S.tags;if(x.is_ev&&T.bot.on)tg.push(T.bot);if(realK.has(cutNorm(b.player)+"|"+b.mapTag+"|"+String(x.line))&&T.bet.on)tg.push(T.bet);
    if(x.mode==="live"&&T.live.on)tg.push(T.live);if(x.mode==="draft"&&T.draft.on)tg.push(T.draft);if(seen&&x.at&&new Date(x.at).getTime()>seen&&st==="pending"&&T.neu.on)tg.push(T.neu);
    if(ots&&T.ot.on){const tm=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).map(teamKey).sort().join("~");const k=tm+"|"+String(x.start||x.day||"").slice(0,10)+"|"+x.map;if(ots.has(k))tg.push(T.ot);}
    out.push({...b,isLive:false,tags:tg,_x:x,_pct:pct,_u:u,stake:S.units?Math.round(pct*100)/100:Math.round(pct*u*100)/100,profit:S.units?pU:p$,_p$:p$});});
