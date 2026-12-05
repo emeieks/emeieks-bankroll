@@ -7212,8 +7212,10 @@ function simRuleOk(x){const g=GNORM(x.game);const e=Number(x.edge)||0,o=Number(x
 function simMoney(raw,cap,S,real,seen,ots){
  const C=Number(cap)||1000;const byDay={};const one=new Set();
  // doublons : on garde UN pari par joueur·stat·côté·map·match — de préférence celui du bot (tag BOT jamais perdu)
- {const keep=new Map();[...raw].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||""))).forEach(x=>{const k=[x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match)].join("|");const o=keep.get(k);
-   if(!o)keep.set(k,x);else if(x.is_ev&&!o.is_ev)keep.set(k,x);});raw=[...keep.values()];}
+ {const keep=new Map();[...raw].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||""))).forEach(x=>{const k=[x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match)].join("|")+(x.is_ev?"|L"+Number(x.line):"");const o=keep.get(k);
+   if(!o)keep.set(k,x);else if(x.is_ev&&!o.is_ev)keep.set(k,x);});
+  const evMap=new Set([...keep.values()].filter(x=>x.is_ev).map(x=>[x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match)].join("|")));
+  raw=[...keep.values()].filter(x=>x.is_ev||!evMap.has([x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match)].join("|")));}
  raw.forEach(x=>{(byDay[x.day||""]=byDay[x.day||""]||[]).push(x);});
  const _rk=(p,m,ou,d)=>cutNorm(p)+"|"+String(m||"").replace(/\D/g,"")+"|"+String(ou||"").toLowerCase()+"|"+d;
  const realK=new Set();(real||[]).forEach(b=>{const d=toDateKey(b.datetime);if(!d)return;[-1,0,1].forEach(n=>realK.add(_rk(b.player,b.mapTag,b.overUnder,localYMD(new Date(new Date(d+"T12:00:00").getTime()+n*864e5)))));});
