@@ -7195,7 +7195,7 @@ function potToBet(x){
 // petit cache IndexedDB (Simulation) : la page s'ouvre tout de suite avec les données de la dernière visite
 function _idb(op,k,v){return new Promise((res,rej)=>{try{const q=indexedDB.open("emeieks_cache",1);q.onupgradeneeded=()=>q.result.createObjectStore("kv");
  q.onsuccess=()=>{try{const tx=q.result.transaction("kv",op==="get"?"readonly":"readwrite");const st=tx.objectStore("kv");const r=op==="get"?st.get(k):st.put(v,k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}};q.onerror=()=>rej(q.error);}catch(e){rej(e);}});}
-const SIM_TAGS_DEF={bot:{t:"BOT",c:"#a78bfa",on:true},bet:{t:"+BET",c:"#22C55E",on:true},live:{t:"LIVE",c:"#38BDF8",on:true},draft:{t:"LOL",c:"#F59E0B",on:true},neu:{t:"NEW",c:"#F472B6",on:true},ot:{t:"OT",c:"#EAB308",on:true}};
+const SIM_TAGS_DEF={bot:{t:"BOT",c:"#a78bfa",on:true},bet:{t:"+BET",c:"#22C55E",on:true},live:{t:"LIVE",c:"#38BDF8",on:true},draft:{t:"LOL",c:"#F59E0B",on:true},neu:{t:"NEW",c:"#F472B6",on:true},ot:{t:"OT",c:"#EAB308",on:true},sim:{t:"SIM",c:"#9ca3af",on:true}};
 function useSimSet(){const [S,setS]=useState(()=>{try{return {units:false,compound:false,tags:SIM_TAGS_DEF,...JSON.parse(localStorage.getItem("v8_simset")||"{}")};}catch(e){return {units:false,compound:false,tags:SIM_TAGS_DEF};}});
  const up=p=>setS(o=>{const n={...o,...p};try{localStorage.setItem("v8_simset",JSON.stringify(n));}catch(e){}return n;});const T={...SIM_TAGS_DEF};Object.keys(T).forEach(k=>{T[k]={...T[k],...((S.tags||{})[k]||{})};});return [{...S,tags:T},up];}
 // Ta table (comme le bot) : Under écart min / cote ≥ 1,57 · Over écart min / cote ≥ 1,75 · duel écart ≥ 1,5 (LoL 0,75) / cote ≥ 1,60
@@ -7220,7 +7220,7 @@ function simMoney(raw,cap,S,real,seen,ots){
  Object.keys(byDay).sort().forEach(d=>{const u=(S.compound?bk:C)/100;let dp=0;
   byDay[d].forEach(x=>{const pct=Number(x.stake_pct)||(Math.max(.5,Number(x.edge)||0)+(x.stat==="headshots"?.25:0));const b=potToBet(x);
    const st=b.status,o=Number(x.odds)||0;const pU=st==="won"?pct*(o-1):st==="lost"?-pct:0;const p$=pU*u;dp+=st==="won"||st==="lost"?p$:0;
-   const tg=[];const T=S.tags;if(x.is_ev&&T.bot.on)tg.push(T.bot);if(realK.has(cutNorm(b.player)+"|"+b.mapTag+"|"+String(x.line))&&T.bet.on)tg.push(T.bet);
+   const tg=[];const T=S.tags;if(x.is_ev){if(T.bot.on)tg.push(T.bot);}else if(T.sim.on)tg.push(T.sim);if(realK.has(cutNorm(b.player)+"|"+b.mapTag+"|"+String(x.line))&&T.bet.on)tg.push(T.bet);
    if(x.mode==="live"&&T.live.on)tg.push(T.live);if(x.mode==="draft"&&T.draft.on)tg.push(T.draft);if(seen&&x.at&&new Date(x.at).getTime()>seen&&st==="pending"&&T.neu.on)tg.push(T.neu);
    if(ots&&T.ot.on){const tm=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).map(teamKey).sort().join("~");const k=tm+"|"+String(x.start||x.day||"").slice(0,10)+"|"+x.map;if(ots.has(k))tg.push(T.ot);}
    out.push({...b,isLive:false,tags:tg,_x:x,_pct:pct,_u:u,stake:S.units?Math.round(pct*100)/100:Math.round(pct*u*100)/100,profit:S.units?pU:p$,_p$:p$});});
@@ -7276,7 +7276,7 @@ function simAgg(L){const st=L.filter(b=>b.status==="won"||b.status==="lost");con
 const _ouOf=b=>b.overUnder==="over"?"over":b.overUnder==="under"?"under":"duel";
 function SimGameExtra({game,bets,f={},setF}){const [S]=useSimSet();const U=S.units?"U":CUR;const g=GNORM(game);
  const L=(bets||[]).filter(b=>GNORM(b.game)===g);const tags=f.tags||[];
- const keys=["bot","bet","live","ot"].concat(g==="LoL"?["draft"]:[]);const T=S.tags;
+ const keys=["bot","sim","bet","live","ot"].concat(g==="LoL"?["draft"]:[]);const T=S.tags;
  const togOu=k=>setF&&setF({...f,ou:f.ou===k?null:k});const togTag=t=>setF&&setF({...f,tags:tags.includes(t)?tags.filter(x=>x!==t):[...tags,t]});
  const Line=({l,c,a,on,onClick})=><button onClick={onClick} aria-pressed={!!on} style={{width:"100%",display:"grid",gridTemplateColumns:"78px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"9px 14px",border:"none",borderTop:"1px solid #1F2937",background:on?c+"14":"transparent",cursor:"pointer",textAlign:"left",fontFamily:"Inter,sans-serif"}}>
   <span style={{fontSize:11,fontWeight:900,color:on?"#0b1120":c,background:on?c:c+"1f",border:"1px solid "+c+(on?"":"55"),padding:"3px 0",borderRadius:6,textAlign:"center"}}>{on?"✓ ":""}{l}</span>
@@ -7292,12 +7292,11 @@ function SimGameExtra({game,bets,f={},setF}){const [S]=useSimSet();const U=S.uni
   <Line l="UNDER" c="#F87171" on={f.ou==="under"} onClick={()=>togOu("under")} a={simAgg(L.filter(b=>_ouOf(b)==="under"))}/>
   <H t="TAGS (PLUSIEURS POSSIBLES)"/>
   {keys.map(k=>{const t=T[k];return <Line key={k} l={t.t} c={t.c} on={tags.includes(t.t)} onClick={()=>togTag(t.t)} a={simAgg(L.filter(b=>(b.tags||[]).some(x=>x.t===t.t)))}/>;})}
-  <Line l="SIM" c="#9ca3af" on={tags.includes("SIM")} onClick={()=>togTag("SIM")} a={simAgg(L.filter(b=>!(b.tags||[]).length))}/>
  </div>;}
 function SimTagStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const [ou,setOu]=useState("all");const [open,setOpen]=useState(null);
  const B=useMemo(()=>(bets||[]).filter(b=>ou==="all"||_ouOf(b)===ou),[bets,ou]);
  const groups=useMemo(()=>{const G=new Map();const add=(k,c,b)=>{const g=G.get(k)||{t:k,c,L:[]};g.L.push(b);G.set(k,g);};
-  B.forEach(b=>{const T=b.tags||[];if(!T.length)add("SIM","#9ca3af",b);T.forEach(t=>add(t.t,t.c,b));});
+  B.forEach(b=>{const T=b.tags||[];T.forEach(t=>add(t.t,t.c,b));});
   return [...G.values()].map(g=>({...g,...simAgg(g.L)})).sort((a,b)=>b.p-a.p);},[B]);
  const chip=(k,l,c)=><button key={k} onClick={()=>setOu(k)} aria-pressed={ou===k} style={{flex:1,height:36,borderRadius:10,border:"1px solid "+(ou===k?c:"#1F2937"),background:ou===k?c+"22":"#0b1120",color:ou===k?"#fff":"#9ca3af",fontWeight:800,fontSize:13,cursor:"pointer"}}>{l}</button>;
  const Line=({l,c,a,logo})=>a.n?<div style={{display:"grid",gridTemplateColumns:"78px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"9px 0",borderTop:"1px solid #1F2937"}}>
@@ -7347,7 +7346,7 @@ function SimParis({bets,U,onOpen}){const [open,setOpen]=useState({});const [S]=u
  const [fo,setFo]=useState(false);const tags=F.tags||[];
  const L=useMemo(()=>bets.filter(b=>{if(F.ou&&_ouOf(b)!==F.ou)return false;const o=Number(b.odds)||0;if(F.omin&&o<Number(F.omin))return false;if(F.omax&&o>Number(F.omax))return false;
   if(F.game&&GNORM(b.game)!==F.game)return false;if(F.q&&!cutNorm(b.player).includes(cutNorm(F.q)))return false;
-  if(tags.length){const T=(b.tags||[]).map(t=>t.t);if(!tags.every(t=>t==="SIM"?!T.length:T.includes(t)))return false;}return true;}),[bets,F]);
+  if(tags.length){const T=(b.tags||[]).map(t=>t.t);if(!tags.every(t=>T.includes(t)))return false;}return true;}),[bets,F]);
  const nF=(F.ou?1:0)+(F.omin?1:0)+(F.omax?1:0)+(F.game?1:0)+tags.length;
  const pend=L.filter(b=>b.status==="pending");const done=L.filter(b=>b.status!=="pending");
  const byM=useMemo(()=>{const M={};[...done].sort((a,b)=>String(b.datetime||"").localeCompare(String(a.datetime||""))).forEach(b=>{const d=(()=>{const k=toDateKey(b.datetime);return k&&/^\d{4}-\d{2}-\d{2}$/.test(k)?k:String((b._x&&b._x.day)||localYMD(new Date())).slice(0,10);})();const m=d.slice(0,7);(M[m]=M[m]||{})[d]=(M[m][d]||[]);M[m][d].push(b);});return Object.entries(M);},[done]);
@@ -7360,7 +7359,7 @@ function SimParis({bets,U,onOpen}){const [open,setOpen]=useState({});const [S]=u
   {fo&&<div style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderRadius:14,padding:12,marginBottom:12,display:"flex",flexDirection:"column",gap:10}}>
    <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{["CS2","LoL","Dota2","Valorant"].map(g=><button key={g} onClick={()=>up({game:F.game===g?null:g})} aria-pressed={F.game===g} aria-label={g} style={{width:36,height:36,borderRadius:9,border:"1.5px solid "+(F.game===g?"#8b5cf6":"rgba(255,255,255,.08)"),background:F.game===g?"rgba(124,58,237,.2)":"transparent",opacity:F.game&&F.game!==g?.45:1,cursor:"pointer",padding:0,display:"flex",alignItems:"center",justifyContent:"center"}}><GameLogo game={g} size={22}/></button>)}</div>
    <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{chip(F.ou==="over","Over",()=>up({ou:F.ou==="over"?null:"over"}),"#22C55E")}{chip(F.ou==="under","Under",()=>up({ou:F.ou==="under"?null:"under"}),"#F87171")}{chip(F.ou==="duel","Duel",()=>up({ou:F.ou==="duel"?null:"duel"}),"#A78BFA")}</div>
-   <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{[...Object.values(S.tags).map(t=>t.t),"SIM"].map(t=>{const c=(Object.values(S.tags).find(x=>x.t===t)||{c:"#9ca3af"}).c;return chip(tags.includes(t),t,()=>up({tags:tags.includes(t)?tags.filter(x=>x!==t):[...tags,t]}),c);})}</div>
+   <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{Object.values(S.tags).map(t=>t.t).map(t=>{const c=(Object.values(S.tags).find(x=>x.t===t)||{c:"#9ca3af"}).c;return chip(tags.includes(t),t,()=>up({tags:tags.includes(t)?tags.filter(x=>x!==t):[...tags,t]}),c);})}</div>
    <div style={{display:"flex",alignItems:"center",gap:8,fontSize:12.5,color:"#9ca3af",fontWeight:700}}>Cote <input inputMode="decimal" value={F.omin||""} onChange={e=>up({omin:e.target.value.replace(",",".")})} placeholder="min" aria-label="Cote minimum" style={inp}/> à <input inputMode="decimal" value={F.omax||""} onChange={e=>up({omax:e.target.value.replace(",",".")})} placeholder="max" aria-label="Cote maximum" style={inp}/>
     {nF>0&&<button onClick={()=>up({ou:null,omin:"",omax:"",game:null,tags:[]})} style={{marginLeft:"auto",height:30,padding:"0 10px",borderRadius:8,border:"1px solid rgba(239,68,68,.3)",background:"transparent",color:"#EF4444",fontSize:12,fontWeight:700,cursor:"pointer"}}>Effacer</button>}</div>
   </div>}
@@ -9412,7 +9411,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  const betsForDisplay=useMemo(()=>{let B=simMode?statsSim:seasonBets;
   if(simMode&&Object.keys(simF).length)B=B.filter(b=>{const f=simF[GNORM(b.game)];if(!f)return true;
    if(f.ou&&_ouOf(b)!==f.ou)return false;
-   if(f.tags&&f.tags.length){const T=(b.tags||[]).map(t=>t.t);if(!f.tags.every(t=>t==="SIM"?!T.length:T.includes(t)))return false;}return true;});
+   if(f.tags&&f.tags.length){const T=(b.tags||[]).map(t=>t.t);if(!f.tags.every(t=>T.includes(t)))return false;}return true;});
   return isTestActive?filteredByTest(B):B;},[seasonBets,isTestActive,filteredByTest,simMode,statsSim,simF]);
  const settled=useMemo(()=>betsForDisplay.filter(b=>b.status!=="pending"),[betsForDisplay]);
  // Stats : filtre par mois (toute la section Stats)
