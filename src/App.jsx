@@ -6197,7 +6197,7 @@ function SimLinkBox({mk,m,G}){const [lk,setLk]=useState(null);const [open,setOpe
   await cloudDb("rpc/pot_resettle",{method:"POST",body:{d:m.day}}).catch(()=>{});setMsg("✓ "+c.keys.length+" paris de « "+c.name+" » reliés à ce match");setOpen(false);load();}catch(e){setMsg("Lien impossible : "+String(e.message||e).slice(0,120));}setBusy("");};
  const n=(lk||[]).length,ok=(lk||[]).filter(x=>x.result).length,u=(lk||[]).reduce((a,x)=>a+(Number(x.profit)||0),0);
  return <section className="mp" style={{marginTop:10}}><div style={{display:"flex",alignItems:"center",gap:8,padding:"10px 12px",borderBottom:"1px solid var(--ln)"}}>
-  <b style={{fontSize:14}}>Paris Simulation</b><span style={{color:"var(--dm)",fontSize:13}}>{lk==null?"…":n?n+" reliés · "+ok+" réglés"+(ok?" · "+(u>=0?"+":"")+u.toFixed(2)+" u":""):"aucun relié"}</span>
+  <b style={{fontSize:14}}>Paris Simulation</b><span style={{color:"var(--dm)",fontSize:13}}>{lk==null?"…":n?n+" reliés · "+(lk||[]).filter(x=>x.result==="won").length+"-"+(lk||[]).filter(x=>x.result==="lost").length+(ok?" · "+fmtM(u):""):"aucun relié"}</span>
   <button type="button" onClick={openList} style={{marginLeft:"auto",height:30,padding:"0 10px",borderRadius:6,border:"1px solid var(--lk)",background:"transparent",color:"var(--lk)",fontWeight:800,fontSize:12.5,cursor:"pointer"}}>🔗 Lier des paris</button></div>
   {msg&&<div style={{padding:"8px 12px",fontSize:12.5,color:msg.startsWith("✓")?"#4ADE80":"#FBBF24"}}>{msg}</div>}
   {open&&<div role="dialog" aria-label="Lier des paris de la Simulation" onClick={()=>setOpen(false)} style={{position:"fixed",inset:0,zIndex:230,background:"rgba(0,0,0,.6)",display:"flex",alignItems:"flex-start",justifyContent:"center",padding:"60px 12px"}}>
@@ -6585,7 +6585,7 @@ const potOf=(x,hs)=>{const G=GNORM(x.game);const T=POT_MIN[G];if(!T)return [];co
  [["under",L-per,Number(hs?x.bb_hs_under:x.bb_under)],["over",per-L,Number(hs?x.bb_hs_over:x.bb_over)]].forEach(([side,e,o])=>{if(e>=T[side]-1e-9&&o>1)out.push({side,e:Math.round(e*100)/100,o,L,v,per,res:v===L?"void":(side==="under"?v<L:v>L)?"won":"lost"});});return out;};
 // relie une ligne pot_bets au résultat saisi du joueur sur cette map (même joueur, même n° de map, jour ±1, mêmes équipes)
 // pré-match seulement : une ligne mise à jour après le début du match (cote live) est écartée
-const potPre=x=>{const t=rsTs(x.start),a=x.at?new Date(x.at).getTime():NaN;return isNaN(t)||isNaN(a)||a<=t+5*60e3;};
+const potPre=x=>true;   // avant-match ET live : tous les paris Simulation du match (les live étaient masqués → maps 2-3 manquantes)
 function potJoin(pots,pr){pots=pots.filter(potPre);const idx={};pr.forEach(x=>{(idx[x.pkey+"|"+x.map_no]=idx[x.pkey+"|"+x.map_no]||[]).push(x);});const out=[];const seen=new Set();
  pots.forEach(x=>{const C=idx[x.pkey+"|"+x.map]||[];const d=new Date(String(x.day)+"T12:00:00Z").getTime();
   // mêmes DEUX équipes (la clé du match = équipes triées | jour) : évite le match du lendemain de la même équipe
