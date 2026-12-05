@@ -7373,7 +7373,10 @@ function SimParis({bets,U,onOpen}){const [open,setOpen]=useState({});const [S]=u
     <div style={{width:3,height:14,borderRadius:2,background:"#60a5fa"}}/><span style={{fontSize:11,fontWeight:800,color:"#60A5FA"}}>En attente</span>
     <span style={{background:"rgba(96,165,250,.18)",color:"#93c5fd",fontSize:10,fontWeight:700,padding:"1px 7px",borderRadius:6}}>{pend.length}</span>
     <span style={{fontSize:11,color:"#7a9cbd",marginLeft:"auto",fontWeight:600}}>{Math.round(pend.reduce((s,b)=>s+(Number(b.stake)||0),0))}{U==="U"?" U":U==="€"?" €":"$"} en jeu</span></div>
-   <SimMatches L={pend} U={U} onOpen={onOpen}/></div>}
+   {(()=>{const D={};pend.forEach(b=>{const x=b._x||{};const st=x.start&&!isNaN(new Date(x.start))?new Date(x.start):null;const d=st?localYMD(st):String(x.day||toDateKey(b.datetime)||"?").slice(0,10);(D[d]=D[d]||[]).push(b);});
+    return Object.keys(D).sort().reverse().map(d=><div key={d} style={{marginBottom:6}}>
+     <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 4px 2px"}}><span style={{fontSize:13,fontWeight:800,color:"#b8c8de",textTransform:"capitalize"}}>{d==="?"?"Date inconnue":d===localYMD(new Date())?"Aujourd'hui":_simDay(d)}</span><span style={{fontSize:11,color:"#6b7280",fontWeight:700}}>{D[d].length} paris</span></div>
+     <SimMatches L={D[d]} U={U} onOpen={onOpen}/></div>);})()}</div>}
   {byM.map(([m,days],mi)=>{const all=Object.values(days).flat();const p=all.reduce((a,b)=>a+(Number(b.profit)||0),0);const st=all.reduce((a,b)=>a+(Number(b.stake)||0),0);const w=all.filter(b=>b.status==="won").length,l=all.filter(b=>b.status==="lost").length;const roi=st?p/st*100:0;const isO=open[m]??mi===0;
    return <div key={m} style={{marginBottom:14}}>
     <button onClick={()=>setOpen(o=>({...o,[m]:!isO}))} aria-expanded={isO} style={{width:"100%",textAlign:"left",background:"linear-gradient(135deg,#0f1c3a,#0b1530)",border:"1px solid rgba(96,165,250,.22)",borderRadius:isO?"16px 16px 0 0":16,padding:"14px 16px",display:"flex",alignItems:"center",gap:12,cursor:"pointer",color:"#fff"}}>
