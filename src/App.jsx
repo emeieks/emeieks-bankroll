@@ -7211,7 +7211,9 @@ function simRuleOk(x){const g=GNORM(x.game);const e=Number(x.edge)||0,o=Number(x
 // % du pot → montant selon la bankroll Saison 2027 (intérêt composé : 1 % recalculé chaque jour sur la bk du début de journée)
 function simMoney(raw,cap,S,real,seen,ots){
  const C=Number(cap)||1000;const byDay={};const one=new Set();
- raw=[...raw].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||""))).filter(x=>{const k=[x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match)].join("|");if(one.has(k))return false;one.add(k);return true;});
+ // doublons : on garde UN pari par joueur·stat·côté·map·match — de préférence celui du bot (tag BOT jamais perdu)
+ {const keep=new Map();[...raw].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||""))).forEach(x=>{const k=[x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match)].join("|");const o=keep.get(k);
+   if(!o)keep.set(k,x);else if(x.is_ev&&!o.is_ev)keep.set(k,x);});raw=[...keep.values()];}
  raw.forEach(x=>{(byDay[x.day||""]=byDay[x.day||""]||[]).push(x);});
  const realK=new Set((real||[]).map(b=>cutNorm(b.player)+"|"+String(b.mapTag||"")+"|"+String(b.description||"").match(/[\d.]+/)?.[0]));
  let bk=C;const out=[];
