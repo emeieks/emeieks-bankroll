@@ -647,8 +647,9 @@ function LinesBlock({game,bets=[],allPlayers={},onPlayer}){
 }
 
 const CURS=()=>CUR==="€"?"\u00a0€":"$";
-let CUR=(()=>{try{return localStorage.getItem("v8_cur")||"$";}catch(e){return "$";}})();
 const setCur=c=>{CUR=c;try{localStorage.setItem("v8_cur",c);}catch(e){}};
+let CUR=(()=>{try{return localStorage.getItem("v8_cur")||"$";}catch(e){return "$";}})();
+
 function fmtM(n,u){n=Math.round(Number(n)||0);const U=u||CUR;return (n>=0?"+":"\u2212")+String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g,"\u00a0")+(U==="U"?" U":U==="€"?"\u00a0€":"$");}
 
 function getAvatarSrc(player) {
@@ -1266,28 +1267,7 @@ function LogoBg({src,bg}){
  const u=r?r.url:src;
  return <img src={u} alt="" aria-hidden="true" data-no-invert="1" onError={e=>e.target.style.display="none"} style={{position:"absolute",left:"calc(26px + 8%)",top:"50%",transform:"translateY(-50%)",height:r&&r.nh?"min(92%, "+Math.round(r.nh*1.3)+"px)":"92%",width:"44%",objectFit:"contain",opacity:r&&r.white?.82:.55,zIndex:1,pointerEvents:"none"}}/>;}
 // Garde CS2 : ce que le bot a bloqué (pas de Headshots sur Betby / lignes louches), carte par carte
-function GuardPanel(){
- const [g,setG]=useState(null);const [open,setOpen]=useState(false);
- useEffect(()=>{let ok=true;const f=async()=>{try{const r=await cloudDb("settings?key=eq.cs2_guard&select=value");const v=Array.isArray(r)&&r[0]?r[0].value:null;ok&&setG(typeof v==="string"?JSON.parse(v):v);}catch(e){}};f();const t=setInterval(()=>{if(!document.hidden)f();},180000);return()=>{ok=false;clearInterval(t);};},[]);
- const rows=(g&&g.rows)||[];const nb=rows.filter(r=>r.status!=="ok").length;
- const ago=g&&g.at?Math.max(0,Math.round((Date.now()-new Date(g.at).getTime())/60000)):null;
- const by={};rows.forEach(r=>{(by[r.match]=by[r.match]||[]).push(r);});
- return <div style={{margin:"0 14px 10px",borderRadius:12,background:"rgba(7,11,22,.55)",border:"1px solid "+(nb?"rgba(239,68,68,.35)":"rgba(255,255,255,.06)")}}>
-  <button onClick={()=>setOpen(o=>!o)} style={{width:"100%",display:"flex",alignItems:"center",gap:8,padding:"10px 12px",background:"none",border:"none",color:"#fff",cursor:"pointer",textAlign:"left"}}>
-   <span style={{fontSize:12,fontWeight:900,letterSpacing:".5px"}}>GARDE CS2</span>
-   <span style={{fontSize:10.5,fontWeight:900,padding:"2px 8px",borderRadius:6,background:nb?"rgba(239,68,68,.15)":"rgba(34,197,94,.15)",color:nb?"#fca5a5":"#86efac"}}>{!g?"en attente du bot":nb?nb+" carte"+(nb>1?"s":"")+" bloquée"+(nb>1?"s":""):"tout est ok"}</span>
-   <span style={{flex:1}}/><span style={{fontSize:11,color:"#8b93a7",fontWeight:700}}>{ago==null?"":ago<1?"à l'instant":"il y a "+ago+" min"}</span><span style={{color:"#8b93a7",fontSize:11}}>{open?"▲":"▼"}</span></button>
-  {open&&<div style={{padding:"0 12px 12px",display:"flex",flexDirection:"column",gap:10}}>
-   {!rows.length&&<div style={{fontSize:12,color:"#8b93a7"}}>Aucun match CS2 lu sur Betby au dernier passage.</div>}
-   {Object.entries(by).map(([m,rs])=><div key={m}>
-    <div style={{fontSize:12.5,fontWeight:800,color:"#e5e7eb",marginBottom:5}}>{m}</div>
-    {rs.map(r=>{const bad=r.status!=="ok";return <div key={r.map} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 8px",borderRadius:8,marginBottom:4,background:bad?"rgba(239,68,68,.08)":"rgba(255,255,255,.03)"}}>
-     <span style={{fontSize:11,fontWeight:900,color:"#fbbf24",minWidth:44}}>Map {r.map}</span>
-     <span style={{fontSize:11.5,color:"#cbd5e1",flex:1}}>{r.props} paris joueur · <b style={{color:r.hs?"#86efac":"#fca5a5"}}>{r.hs} Headshots</b> · {r.bets} bet{r.bets>1?"s":""} trouvé{r.bets>1?"s":""}</span>
-     <span style={{fontSize:10.5,fontWeight:900,padding:"2px 7px",borderRadius:6,whiteSpace:"nowrap",background:bad?"rgba(239,68,68,.18)":"rgba(34,197,94,.15)",color:bad?"#fca5a5":"#86efac"}}>{bad?"⛔ "+r.status.replace("bloqué · ",""):"✓ envoyé"}</span></div>;})}
-   </div>)}
-  </div>}
- </div>;}
+
 // Réglage partagé entre composants (même valeur partout, sauvée dans Supabase settings + localStorage)
 const _SH={};
 function useSharedSetting(key,def){
@@ -1526,7 +1506,7 @@ const profitColor=isPending?"#93c5fd":isWon?"#22C55E":"#EF4444";
  {/* L2 : Cote · BK · Mise · Ligue — plus visible */}
  <div className="br-l2" style={{display:"flex",alignItems:"center",gap:0,flexWrap:"nowrap",minWidth:0,overflow:"hidden",whiteSpace:"nowrap",lineHeight:1,height:16}}>
  <span className="br-m" style={{fontSize:12,fontWeight:700,color:"#b4c4d8",letterSpacing:"-.1px"}}>@{(+bet.odds||0).toFixed(2)}</span>
- {bet.tags?(bet.tags.length>0&&<><span className="br-m" style={{color:"#7d8ea4",margin:"0 4px",fontSize:15,fontWeight:900,lineHeight:1}}>·</span>{bet.tags.map(t=><span key={t.t} style={{fontSize:9.5,fontWeight:900,color:t.c,background:t.c+"1f",padding:"1px 6px",borderRadius:4,border:"1px solid "+t.c+"55",letterSpacing:.3,flexShrink:0,marginRight:3}}>{t.t}</span>)}</>):<>
+ {bet.tags?(bet.tags.length>0&&<><span className="br-m" style={{color:"#7d8ea4",margin:"0 4px",fontSize:15,fontWeight:900,lineHeight:1}}>·</span>{bet.tags.map(t=><span key={t.t} style={{fontSize:9.5,fontWeight:700,color:"#cbd5e1",background:"rgba(255,255,255,.06)",padding:"1px 6px",borderRadius:4,letterSpacing:.3,flexShrink:0,marginRight:3}}>{t.t}</span>)}</>):<>
  {(bkLogo||bet.bookmaker)&&<span className="br-m" style={{color:"#7d8ea4",margin:"0 4px",fontSize:15,fontWeight:900,lineHeight:1}}>·</span>}
  {bkLogo
  ? (<img src={bkLogo} alt={bet.bookmaker} style={{width:15,height:15,borderRadius:3,objectFit:"cover",flexShrink:0}}/>)
@@ -2119,14 +2099,7 @@ const RosterEditor=memo(function RosterEditor({players,setPlayers,allPlayers,bet
  const [teamSearchQ,setTeamSearchQ]=useState("");
  const [teamSuggestions,setTeamSuggestions]=useState([]);
 
- const openEdit=p=>{
-  openPlayerEditor(p.name);return;
-  setEditP(p);
-  setEditPForm({name:p.name,game:p.game||"CS2",league:p.league||"",role:p.role||"",team:p.team||""});
-  setEditPPhotoUrl(p.photo_url||p.avatar_url||"");
-  setTeamSearchQ(p.team||"");
-  setTeamSuggestions([]);
- };
+ const openEdit=p=>openPlayerEditor(p.name);
  const quickTeamLogo=async(team,game)=>{
   try{
    showToast("Envoi du logo…","#A78BFA");
@@ -5144,7 +5117,7 @@ function BetbyModal({rows,stat,player,per,onClose}){return(<div onClick={onClose
   <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><span style={{fontSize:16,fontWeight:900,color:"#fff"}}>{player} · lignes Betby</span><button onClick={onClose} aria-label="Fermer" style={{width:34,height:34,border:"none",background:"transparent",color:"#9ca3af",fontSize:20,cursor:"pointer"}}>×</button></div>
   {rows.filter(r=>r.stat===stat).length?<BetbyLadder rows={rows} stat={stat} player={player} per={per}/>:<div style={{padding:"20px 4px",fontSize:13,color:"#6b7280"}}>Aucune ligne Betby pour ce joueur en ce moment.</div>}
  </div></div>);}
-const BigLine=({v,l,odds})=><div style={{display:"flex",alignItems:"baseline",justifyContent:"center",gap:6}}><span style={{fontSize:24,fontWeight:900,color:"#fff",letterSpacing:-.5}}>{v}</span><span style={{fontSize:11,fontWeight:700,color:"#9ca3af"}}>{l}</span>{odds&&<span style={{fontSize:11.5,fontWeight:800,color:Number(odds)>=1.6?"#4ade80":"#cbd5e1"}}>U {odds}</span>}</div>;
+
 
 
 
@@ -5672,53 +5645,17 @@ const MAPC={Dust2:["#B98A52","#7A5631"],Mirage:["#C2A06A","#7D6440"],Inferno:["#
  Abyss:["#5A6A8C","#2F3850"],Ascent:["#A6956F","#5E533B"],Bind:["#B28A5A","#674C2E"],Breeze:["#5FA6A0","#2F5C58"],Corrode:["#7C8A6A","#454E3A"],Fracture:["#9B6A5A","#563A31"],Haven:["#9C8A64","#584D37"],Icebox:["#7FA9C4","#44627A"],Lotus:["#8C7AA8","#4C4161"],Pearl:["#5E8AA8","#33506A"],Split:["#8A7A9C","#4D4459"],Sunset:["#C48A5A","#6E4A2E"]};
 // Photos des cartes (media_store « mapimg:<carte> »), chargées une fois
 let MAP_IMG=null;const loadMapImg=()=>MAP_IMG?Promise.resolve(MAP_IMG):cloudDb("media_store?select=key,value&key=like.mapimg:*").then(r=>{const o={};(r||[]).forEach(x=>{try{o[x.key.slice(7)]=JSON.parse(x.value);}catch(e){o[x.key.slice(7)]=x.value;}});MAP_IMG=o;return o;}).catch(()=>({}));
-function MapPhotos({showToast}){
- const [img,setImg]=useState(null);const [g,setG]=useState("CS2");
- useEffect(()=>{MAP_IMG=null;loadMapImg().then(setImg);},[]);
- const save=async(n,u)=>{setImg(o=>({...o,[n]:u}));MAP_IMG={...(MAP_IMG||{}),[n]:u};
-  try{if(u)await cloudDb("media_store?on_conflict=key",{method:"POST",body:[{key:"mapimg:"+n,value:JSON.stringify(u)}],prefer:"resolution=merge-duplicates"});else await cloudDb("media_store?key=eq."+encodeURIComponent("mapimg:"+n),{method:"DELETE"});}catch(e){}};
- const pool=g==="CS2"?CS_MAPS.concat(["Cache"]):VAL_MAPS;
- return(<div style={{padding:"12px 14px",borderBottom:"1px solid "+SV.line}}>
-  <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}><span style={{fontSize:14,fontWeight:800,color:"#fff",flex:1}}>Photos des cartes</span>
-   {["CS2","Valorant"].map(k=><button key={k} onClick={()=>setG(k)} style={{height:28,padding:"0 10px",borderRadius:7,border:"1px solid "+(g===k?"#7C3AED":"rgba(255,255,255,.08)"),background:g===k?"rgba(124,58,237,.18)":"transparent",color:g===k?"#fff":"#9ca3af",fontSize:12,fontWeight:700,cursor:"pointer"}}>{k}</button>)}</div>
-  {!img?<div style={{fontSize:12,color:"#6b7280"}}>…</div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(150px,1fr))",gap:8}}>{pool.map(n=><div key={n} style={{borderRadius:10,overflow:"hidden",border:"1px solid rgba(255,255,255,.08)",background:"#0B1220"}}>
-   <div style={{height:62,background:img[n]?"center/cover no-repeat url("+img[n]+")":"linear-gradient(100deg,"+((MAPC[n]||["#55606C"])[0])+","+((MAPC[n]||["#55606C","#3A434D"])[1]||"#3A434D")+")",display:"flex",alignItems:"flex-end",padding:6}}><b style={{color:"#fff",fontSize:13,textShadow:"0 1px 3px rgba(0,0,0,.8)"}}>{n}</b></div>
-   <div style={{padding:6}}><ImageInput value={img[n]||""} onChange={u=>save(n,u)} folder="maps" size={26} showToast={showToast}/></div></div>)}</div>}
- </div>);
-}
+
 let RS_TOURS=[];
 // Bouton SIM : au prochain passage du bot, la simulation prend aussi les cuts PP Map 3 / Map 5 en live (entre les maps), puis s'éteint
 // réglage partagé app ↔ bot (table settings)
 const useSetting=key=>{const [v,setV0]=useState(()=>{try{const x=localStorage.getItem("set_"+key);return x?JSON.parse(x):null;}catch(e){return null;}});const setV=x=>{setV0(x);try{localStorage.setItem("set_"+key,JSON.stringify(x));}catch(e){}};
  useEffect(()=>{let st=false;const ld=()=>cloudDb("settings?select=value&key=eq."+key).then(r=>{let x=r&&r[0]&&r[0].value;if(typeof x==="string")try{x=JSON.parse(x);}catch(e){}if(!st)setV(x||{});}).catch(()=>{});ld();const i=setInterval(()=>{if(!document.hidden)ld();},180000);return()=>{st=true;clearInterval(i);};},[key]);
  const set=x=>{setV(x);cloudDb("settings?on_conflict=key",{method:"POST",prefer:"resolution=merge-duplicates,return=minimal",body:[{key,value:x}]}).catch(()=>{});};return [v,set];};
-function SimBtn(){const [v,set]=useSetting("sim_live");const [,tick]=useState(0);
- const on=!!(v&&v.on&&(!v.until||new Date(v.until).getTime()>Date.now()));
- useEffect(()=>{if(!on)return;const i=setInterval(()=>tick(x=>x+1),1000);return()=>clearInterval(i);},[on]);const left=on&&v.until?Math.max(0,Math.floor((new Date(v.until).getTime()-Date.now())/1000)):0;
- return <button onClick={()=>set(on?{on:false}:{on:true,until:new Date(Date.now()+5*60e3).toISOString()})} aria-pressed={on} title={on?"SIM actif (paris live entre les maps, maps 2 à 5) · touche pour arrêter":"Allumer SIM pendant 5 min : paris live entre les maps"}
-  style={{height:32,padding:"0 12px",borderRadius:9,border:"1.5px solid #39FF14",background:on?"#39FF14":"rgba(57,255,20,.08)",color:on?"#06210a":"#39FF14",fontSize:12.5,fontWeight:900,letterSpacing:.6,cursor:"pointer",fontFamily:"Inter,sans-serif",boxShadow:on?"0 0 14px rgba(57,255,20,.55)":"none"}}>SIM{on?" "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):""}</button>;}
+
 // Ciblage : le bot ne lit sur Betby QUE les matchs choisis (tour beaucoup plus court) jusqu'à ce que tu arrêtes
-const FocusIc=({s=14})=><svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{flexShrink:0}}><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>;
-function FocusBtn(){const [v,set]=useSetting("bot_focus");const [pick,setPick]=useState(null);const [sel,setSel]=useState([]);
- const evs=(v&&Array.isArray(v.events))?v.events:[];const on=evs.length>0&&!(v.until&&new Date(v.until).getTime()<=Date.now());
- const open=async()=>{setSel(on?evs.map(String):[]);setPick("load");try{const r=await cloudDb("settings?select=value&key=eq.betby_events");let x=r&&r[0]&&r[0].value;if(typeof x==="string")x=JSON.parse(x);
-  const L=((x&&x.list)||[]).slice().sort((a,b)=>(b.live?1:0)-(a.live?1:0)||String(a.start||"").localeCompare(String(b.start||"")));setPick({L,at:x&&x.at});}catch(e){setPick({L:[]});}};
- const hh=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleString("fr-CA",{weekday:"short",hour:"2-digit",minute:"2-digit"});};
- return <><span style={{display:"inline-flex",alignItems:"stretch",height:32,borderRadius:9,border:"1.5px solid #F59E0B",overflow:"hidden",background:on?"#F59E0B":"rgba(245,158,11,.08)"}}>
-  <button onClick={open} aria-pressed={on} title={on?"Bot ciblé sur "+evs.length+" match(s) · touche pour ajouter / retirer un match":"Choisir les matchs que le bot lit sur Betby"} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"0 11px",border:"none",background:"transparent",color:on?"#1f1300":"#FBBF24",fontSize:12.5,fontWeight:900,cursor:"pointer",fontFamily:"Inter,sans-serif"}}><FocusIc/>{on?evs.length+" match"+(evs.length>1?"s":"")+" · ＋":"Cibler"}</button>
-  {on&&<button onClick={()=>set({events:[]})} aria-label="Arrêter le ciblage" title="Arrêter : le bot relit tous les matchs" style={{width:30,border:"none",borderLeft:"1px solid rgba(31,19,0,.35)",background:"transparent",color:"#1f1300",fontSize:14,fontWeight:900,cursor:"pointer"}}>✕</button>}</span>
-  {pick&&<div onClick={()=>setPick(null)} style={{position:"fixed",inset:0,zIndex:9999,background:"rgba(0,0,0,.6)",display:"flex",alignItems:"flex-end",justifyContent:"center"}}>
-   <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:520,maxHeight:"85vh",overflowY:"auto",background:"#0f1524",borderRadius:"18px 18px 0 0",border:"1px solid rgba(255,255,255,.08)",padding:"14px 14px 20px",fontFamily:"Inter,sans-serif"}}>
-    <div style={{display:"flex",alignItems:"center",marginBottom:10}}><b style={{flex:1,display:"flex",alignItems:"center",gap:7,fontSize:16,color:"#fff"}}><FocusIc s={16}/>Matchs à suivre</b><button onClick={()=>setPick(null)} aria-label="Fermer" style={{background:"none",border:"none",color:"#9ca3af",fontSize:20,cursor:"pointer"}}>✕</button></div>
-    {pick==="load"?<div style={{color:"#6b7280",fontSize:13,padding:8}}>Chargement…</div>:!pick.L.length?<div style={{color:"#9ca3af",fontSize:13,padding:8}}>Aucun match publié par le bot</div>:
-     pick.L.map(e=>{const s2=sel.includes(String(e.id));return <button key={e.id} onClick={()=>setSel(l=>s2?l.filter(x=>x!==String(e.id)):[...l,String(e.id)])} aria-pressed={s2} style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"10px 12px",marginBottom:6,borderRadius:12,border:"1.5px solid "+(s2?"#F59E0B":"rgba(255,255,255,.07)"),background:s2?"rgba(245,158,11,.1)":"#0b1120",color:"#e5e7eb",cursor:"pointer",textAlign:"left",fontFamily:"Inter,sans-serif"}}>
-      <span style={{width:18,height:18,borderRadius:5,border:"2px solid "+(s2?"#F59E0B":"#4b5563"),background:s2?"#F59E0B":"transparent",flexShrink:0}}/>
-      <span style={{flex:1,minWidth:0}}><b style={{display:"block",fontSize:14}}>{e.match}</b><span style={{fontSize:11.5,color:"#9ca3af"}}>{e.tournament?e.tournament+" · ":""}{hh(e.start)}</span></span>
-      {e.live&&<span style={{fontSize:10,fontWeight:900,padding:"2px 6px",borderRadius:5,background:"rgba(239,68,68,.18)",color:"#fca5a5"}}>LIVE</span>}</button>;})}
-    <div style={{display:"flex",gap:8,marginTop:8}}>
-     {on&&<button onClick={()=>{set({events:[]});setPick(null);}} style={{flex:1,height:46,borderRadius:13,border:"1px solid rgba(239,68,68,.4)",background:"rgba(239,68,68,.08)",color:"#F87171",fontWeight:900,fontSize:14,cursor:"pointer"}}>Arrêter (tous les matchs)</button>}
-     <button disabled={!sel.length} onClick={()=>{set({events:sel,until:new Date(Date.now()+4*3600e3).toISOString()});setPick(null);}} style={{flex:1,height:46,borderRadius:13,border:"none",background:sel.length?"#F59E0B":"#1f2937",color:sel.length?"#1f1300":"#6b7280",fontWeight:900,fontSize:14,cursor:sel.length?"pointer":"default"}}>{on?"Mettre à jour":"Cibler"}{sel.length?" · "+sel.length+" match"+(sel.length>1?"s":""):""}</button></div>
-   </div></div>}</>;}
+
+
 // Cache partagé : une seule lecture des duels pour toute la page (liste générale + duels dans chaque match)
 const DUEL_CACHE={t:0,rows:null,p:null};
 const loadDuels=()=>{if(DUEL_CACHE.rows&&Date.now()-DUEL_CACHE.t<55000)return Promise.resolve(DUEL_CACHE.rows);if(DUEL_CACHE.p)return DUEL_CACHE.p;
@@ -5892,7 +5829,6 @@ function ResultsEntry({allPlayers,teamLogos,bets=[],setBets,tours={}}){
    const Lg=t=>{const u=teamLogoOf(t,"Dota2");return u?<img src={u} alt="" style={{width:22,height:22,objectFit:"contain"}}/>:<span style={{width:22,height:22,borderRadius:4,background:"#1f2937",color:"#9ca3af",fontSize:8,fontWeight:900,display:"inline-flex",alignItems:"center",justifyContent:"center"}}>{teamAbbr(t)}</span>;};
    return <div style={{border:"1px solid rgba(30,159,90,.45)",borderRadius:8,background:"var(--pn)",padding:12,margin:"0 0 10px",display:"flex",flexDirection:"column",gap:10}}>
     <div style={{display:"flex",alignItems:"center",gap:8}}><GameLogo game="Dota2" size={20}/><b style={{fontSize:15,color:"var(--fg)"}}>Dota · matchs à saisir</b><span style={{marginLeft:"auto",fontSize:13,fontWeight:900,color:M.length?"#F87171":"#22C55E"}}>{M.length}</span></div>
-    <div style={{fontSize:12,color:"var(--dm)",lineHeight:1.45}}>1. Colle les liens OpenDota des games du match · 2. « Remplir » · 3. vérifie puis « Enregistrer le match ».</div>
     <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:2}}>{["",...teams].map(t=><button key={t||"all"} onClick={()=>setDotaT(t)} aria-pressed={dotaT===t} style={{flexShrink:0,height:30,padding:"0 10px",borderRadius:15,border:"1px solid "+(dotaT===t?"#1E9F5A":"var(--ln)"),background:dotaT===t?"rgba(30,159,90,.2)":"transparent",color:dotaT===t?"#fff":"var(--sf)",fontSize:12,fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"}}>{t||"Toutes"}</button>)}</div>
     {!M.length&&<div style={{fontSize:13,color:"#22C55E",fontWeight:700,padding:"6px 0"}}>✓ Tous les matchs Dota sont saisis</div>}
     {M.map(x=>{const k=x.pair+"|"+x.d;const v=(odTxt[k]||"").trim();const n=new Set((v.match(/matches\/(\d{8,12})|(?:^|\D)(\d{9,12})(?!\d)/g)||[])).size;return <div key={k} style={{border:"1px solid var(--ln)",borderRadius:6,padding:10,background:"var(--rw)"}}>
@@ -5912,7 +5848,7 @@ function ResultsEntry({allPlayers,teamLogos,bets=[],setBets,tours={}}){
     <div style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:4}}>{cells.map(d=>{const n=todo[d]||0;const on=d===day;const fut=d>rsDay(new Date());
      return <button key={d} onClick={()=>{setDay(d);setCalO(false);}} aria-label={new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})+(n?" · "+n+" à saisir":"")} style={{height:44,borderRadius:6,border:"1px solid "+(on?"#60A5FA":"var(--ln)"),background:on?"rgba(96,165,250,.18)":n?"rgba(239,68,68,.12)":"transparent",color:fut?"var(--dm)":"var(--fg)",cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:1,padding:0}}>
       <span style={{fontSize:13,fontWeight:800}}>{Number(d.slice(8))}</span>{n?<span style={{fontSize:10,fontWeight:900,color:"#F87171"}}>{n}</span>:<span style={{fontSize:10,color:"transparent"}}>·</span>}</button>;})}</div>
-    <div style={{fontSize:11.5,color:"var(--dm)",marginTop:8}}>En rouge : matchs pas encore saisis. Touche un jour pour l'ouvrir, puis « + Match » pour en ajouter.</div></div>;})()}
+</div>;})()}
   {newM&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:8,padding:10,margin:"0 0 10px",border:"1px solid var(--ln)",borderRadius:4,background:"var(--pn)"}}>
    <datalist id="rs-teams">{[...new Set(Object.values(allPlayers||{}).filter(p=>p&&p.team&&GNORM(p.game)===newM.game).map(p=>p.team))].sort().map(t=><option key={t} value={t}/>)}</datalist>
    <select value={newM.game} onChange={e=>setNewM(o=>({...o,a:"",b:"",ax:0,bx:0,game:e.target.value,tour:((tours[e.target.value]||[])[0])||""}))} aria-label="Jeu" style={{height:34,background:"var(--rw)",color:"var(--fg)",border:"1px solid var(--ln)",borderRadius:2}}>{["CS2","Valorant","LoL","Dota2"].map(x=><option key={x}>{x}</option>)}</select>
@@ -5942,7 +5878,7 @@ function ResultsEntry({allPlayers,teamLogos,bets=[],setBets,tours={}}){
    {["CS2","Valorant","LoL","Dota2"].map(g=>{const L=unassigned.filter(b=>GNORM(b.game)===g);return L.length?<div key={g}>{L.map(b=><div key={b.id} style={{display:"flex",alignItems:"center",gap:8,padding:"9px 12px",borderTop:"1px solid var(--ln)",fontSize:13}}>
     <GameLogo game={g} size={16}/><b style={{color:"var(--fg)"}}>{b.player}</b><span style={{color:"var(--dm)",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{b.mapTag||""} · {b.description||""}</span>
     <span style={{marginLeft:"auto",color:"var(--dm)",fontSize:12,flexShrink:0}}>{b.datetime?new Date(b.datetime).toLocaleTimeString("fr-CA",{hour:"2-digit",minute:"2-digit"}):""}</span></div>)}</div>:null;})}
-   <div style={{padding:"8px 12px",fontSize:11.5,color:"var(--dm)",borderTop:"1px solid var(--ln)"}}>Paris de ce jour sans match trouvé. Crée le match avec « + Match ».</div></section>}
+</section>}
   {rows&&!shownM.length&&<div style={{fontSize:12.5,color:"var(--dm)",textAlign:"center",padding:12}}>Aucun match avec des props Betby</div>}</>}
  </div>);
 }
@@ -6602,69 +6538,11 @@ function potJoin(pots,pr){pots=pots.filter(potPre);const idx={};pr.forEach(x=>{(
 
 
 // ── Performance selon la cote ML (vainqueur du match) de l'équipe du joueur ──
-function MLStats({bets=[]}){
- const [ml,setMl]=useState(null);const [g,setG]=useState("all");const [side,setSide]=useState("Under");
- useEffect(()=>{cloudDb("bet_ml?select=id,team_ml&limit=10000").then(r=>{const m={};(r||[]).forEach(x=>m[String(x.id)]=x);setMl(m);}).catch(()=>setMl({}));},[]);
- if(!ml)return <div style={{padding:"12px 14px",fontSize:12,color:"#6b7280"}}>Chargement…</div>;
- const B=[["Gros favori","≤ 1.25",0,1.25],["Favori","1.26 – 1.50",1.25,1.5],["Léger favori","1.51 – 1.85",1.5,1.85],["Équilibré","1.86 – 2.20",1.85,2.2],["Outsider","2.21 – 3.00",2.2,3],["Gros outsider","3.01 – 5.00",3,5],["Énorme outsider","> 5.00",5,99]];
- const pool=bets.filter(b=>ml[String(b.id)]&&(b.status==="won"||b.status==="lost")&&(g==="all"||b.game===g)&&(side==="all"||b.overUnder===side));
- const games=[...new Set(bets.filter(b=>ml[String(b.id)]).map(b=>b.game))];
- const agg=L=>{const w=L.filter(b=>b.status==="won").length;const pr=L.reduce((t,b)=>t+(b.profit||0),0);const st=L.reduce((t,b)=>t+(b.stake||0),0);return {n:L.length,w,pr,roi:st?pr/st*100:0};};
- const rows=B.map(([n,l,lo,hi])=>({n0:n,l,...agg(pool.filter(b=>{const v=Number(ml[String(b.id)].team_ml);return v>lo&&v<=hi;}))}));
- const tot=agg(pool);const pc=v=>v>0?"#22C55E":v<0?"#EF4444":"#9ca3af";const G="1.5fr .6fr .8fr .9fr .8fr";
- const chip=(on,txt,fn)=><button onClick={fn} style={{height:28,padding:"0 10px",borderRadius:8,border:"1px solid "+(on?"#7C3AED":"rgba(255,255,255,.08)"),background:on?"rgba(124,58,237,.18)":"transparent",color:on?"#fff":"#9ca3af",fontSize:12,fontWeight:700,cursor:"pointer"}}>{txt}</button>;
- return(<div style={{padding:"12px 14px",borderBottom:"1px solid "+SV.line}}>
-  <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline"}}><span style={{fontSize:14,fontWeight:800,color:"#fff"}}>ROI selon la cote de l'équipe</span><span style={{fontSize:12,color:"#8b93a7",fontWeight:700}}>{tot.n}</span></div>
-  <div style={{display:"flex",gap:6,flexWrap:"wrap",margin:"10px 0"}}>{chip(side==="Under","Under",()=>setSide("Under"))}{chip(side==="Over","Over",()=>setSide("Over"))}{chip(side==="all","Les deux",()=>setSide("all"))}<span style={{width:8}}/>{chip(g==="all","Tous",()=>setG("all"))}{games.map(x=>chip(g===x,x,()=>setG(x)))}</div>
-  <div style={{borderRadius:12,overflow:"hidden",border:"1px solid rgba(255,255,255,.06)"}}>
-   <div style={{display:"grid",gridTemplateColumns:G,background:"rgba(0,0,0,.35)",fontSize:10.5,fontWeight:700,color:"#8b93a7"}}>{["Équipe","Paris","V-D","Profit","ROI"].map(h=><div key={h} style={{padding:"7px 8px",textAlign:h==="Équipe"?"left":"center"}}>{h}</div>)}</div>
-   {rows.map(r=><div key={r.l} style={{display:"grid",gridTemplateColumns:G,alignItems:"center",borderTop:"1px solid rgba(255,255,255,.04)",fontSize:12.5,color:"#e5e7eb",opacity:r.n?1:.4}}>
-    <div style={{padding:"8px"}}><div style={{fontWeight:700}}>{r.n0}</div><div style={{fontSize:10.5,color:"#8b93a7"}}>{r.l}</div></div>
-    <div style={{textAlign:"center"}}>{r.n||"—"}</div><div style={{textAlign:"center",color:"#9ca3af"}}>{r.n?r.w+"-"+(r.n-r.w):"—"}</div>
-    <div style={{textAlign:"center",fontWeight:800,color:pc(r.pr)}}>{r.n?(r.pr>=0?"+":"")+r.pr.toFixed(0)+CURS():"—"}</div>
-    <div style={{textAlign:"center",fontWeight:800,color:pc(r.roi)}}>{r.n?(r.roi>=0?"+":"")+r.roi.toFixed(0)+"%":"—"}</div></div>)}
-  </div>
- </div>);
-}
+
 
 
 // ── Vérifier un cut : je tape 33 → tous les matchs où PrizePicks a mis ce cut, et la Map 3 qui a suivi ──
-function CutCheck({allPlayers={},teamLogos={}}){
- const [rows,setRows]=useState(null);const [g,setG]=useState("CS2");const [st,setSt]=useState("kills");const [fm,setFm]=useState("1+2");const [v,setV]=useState("");
- const idx=useMemo(()=>buildLogoIdx(teamLogos,allPlayers),[teamLogos,allPlayers]);
- useEffect(()=>{const since=new Date(Date.now()-60*864e5).toISOString().slice(0,19)+"Z";cloudDb("cut_history?source=eq.pp&at=gte."+since+"&select=pkey,player,game,stat,maps,line,start,match,team,team_ml&limit=20000").then(r=>setRows(Array.isArray(r)?r:[])).catch(()=>setRows([]));},[]);
- const GS=[["CS2","CS2"],["League of Legends","LoL"],["Dota 2","Dota 2"],["Valorant","Valo"]];
- const clean=t=>String(t||"").replace(/\s*MAPS?\s*\d.*$/i,"").trim();
- const val=parseFloat(String(v).replace(",","."));
- const list=useMemo(()=>{if(!rows||isNaN(val))return [];const R=rows.filter(r=>r.game===g&&r.stat===st);
-  const m3={};R.filter(r=>r.maps==="3").forEach(r=>{m3[r.pkey+"|"+String(r.start||"").slice(0,10)+"|"+clean(r.match).toLowerCase()]=+r.line;});
-  return R.filter(r=>r.maps===fm&&Math.abs(+r.line-val)<0.01).map(r=>({...r,m3:m3[r.pkey+"|"+String(r.start||"").slice(0,10)+"|"+clean(r.match).toLowerCase()]})).sort((a,b)=>String(b.start).localeCompare(String(a.start)));},[rows,g,st,fm,val]);
- const with3=list.filter(x=>x.m3!=null);const avg3=with3.length?with3.reduce((t,x)=>t+x.m3,0)/with3.length:null;
- const day=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"});};
- const L=t=>{const u=findLogo(idx,clean(t),g);return u?<img src={u} alt="" style={{width:16,height:16,objectFit:"contain",flexShrink:0}}/>:null;};
- const chip=(on,txt,fn)=><button key={txt} onClick={fn} style={{height:30,padding:"0 10px",borderRadius:8,border:"1px solid "+(on?"#7C3AED":"rgba(255,255,255,.08)"),background:on?"rgba(124,58,237,.18)":"transparent",color:on?"#fff":"#9ca3af",fontSize:12,fontWeight:700,cursor:"pointer"}}>{txt}</button>;
- return(<div style={{padding:"12px 14px",borderBottom:"1px solid "+SV.line}}>
-  <div style={{fontSize:14,fontWeight:800,color:"#fff",marginBottom:10}}>Vérifier un cut</div>
-  <div style={{display:"flex",gap:8,alignItems:"center"}}>
-   <input inputMode="decimal" value={v} onChange={e=>setV(e.target.value)} placeholder="33.0" aria-label="Cut PrizePicks" style={{width:96,height:42,borderRadius:10,border:"1px solid #1F2937",background:"#0B1220",color:"#fff",fontSize:18,fontWeight:700,padding:"0 12px",boxSizing:"border-box"}}/>
-   <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{[["1+2","Map 1+2"],["1+2+3","Map 1-3"],["3","Map 3"]].map(([k,l])=>chip(fm===k,l,()=>setFm(k)))}</div>
-  </div>
-  <div style={{display:"flex",gap:5,flexWrap:"wrap",marginTop:8}}>{GS.map(([k,l])=>chip(g===k,l,()=>setG(k)))}<span style={{width:6}}/>{chip(st==="kills","Kills",()=>setSt("kills"))}{chip(st==="headshots","HS",()=>setSt("headshots"))}</div>
-  {!rows&&<div style={{fontSize:12,color:"#6b7280",marginTop:10}}>…</div>}
-  {rows&&!isNaN(val)&&<>
-   <div style={{display:"flex",gap:8,marginTop:10}}>
-    {[["Matchs",list.length],[fm==="3"?"—":"Map 3 moy.",fm==="3"||avg3==null?"—":avg3.toFixed(1)],["Avec Map 3",fm==="3"?"—":with3.length]].map(([l,x])=><div key={l} style={{flex:1,padding:"8px 10px",borderRadius:10,background:"#0B1220",border:"1px solid rgba(255,255,255,.06)"}}><div style={{fontSize:11,color:"#8b93a7"}}>{l}</div><div style={{fontSize:17,fontWeight:800,color:"#fff"}}>{x}</div></div>)}
-   </div>
-   <div style={{marginTop:8,borderRadius:12,background:"#0B1220",border:"1px solid rgba(255,255,255,.06)",overflow:"hidden",maxHeight:360,overflowY:"auto"}}>
-    {list.map((x,i)=><div key={x.pkey+x.start+i} style={{display:"grid",gridTemplateColumns:"44px 1fr auto",gap:8,alignItems:"center",padding:"9px 10px",borderTop:i?"1px solid rgba(255,255,255,.04)":"none",fontSize:12.5,color:"#e5e7eb"}}>
-     <span style={{color:"#8b93a7"}}>{day(x.start)}</span>
-     <span style={{minWidth:0,display:"flex",alignItems:"center",gap:6,overflow:"hidden"}}><b style={{whiteSpace:"nowrap"}}>{x.player}</b>{L(x.team)}<span style={{color:"#4b5563"}}>vs</span>{L(x.match)}<span style={{color:"#8b93a7",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{clean(x.match)}</span></span>
-     <span style={{textAlign:"right",whiteSpace:"nowrap"}}>{fm!=="3"&&<span style={{color:x.m3!=null?"#c4b5fd":"#4b5563",fontWeight:700}}>{x.m3!=null?"M3 "+x.m3:"M3 —"}</span>}{x.team_ml?<span style={{color:"#8b93a7",marginLeft:8}}>{Number(x.team_ml).toFixed(2)}</span>:null}</span>
-    </div>)}
-    {!list.length&&<div style={{padding:12,fontSize:12,color:"#6b7280"}}>Aucun match avec ce cut.</div>}
-   </div></>}
- </div>);
-}
+
 // ── Pseudos à associer (PrizePicks ≠ Betby) ──
 // Ressemblance entre deux pseudos (0 à 1) : sert à proposer la bonne association en premier
 function nameSim(a,b){a=cutNorm(a);b=cutNorm(b);if(!a||!b)return 0;if(a===b)return 1;if(a.includes(b)||b.includes(a))return .9;
@@ -6691,7 +6569,6 @@ function ClubLinks({showToast}){const [clubs,setClubs]=useSiteClubs();const [A,s
   setClubs(p=>p.map(c=>c.name===B.name&&c.game===B.game?{...c,logo:null}:c));setA(null);setB(null);force(x=>x+1);showToast&&showToast("✓ "+B.name+" utilise le logo de "+A.name);};
  const unlink=async k=>{const n={...CLUB_ALIAS};delete n[k];await saveClubAlias(n);force(x=>x+1);};
  return <div style={_box}>
-  <div style={{fontSize:13,color:"#9ca3af",marginBottom:10}}>Même club dans deux jeux (ex. Navi CS2 ↔ Natus Vincere Dota 2) : le 2e garde le logo du 1er, un seul logo stocké.</div>
   <ClubFind clubs={clubs} value={A} onPick={setA} label="Club qui garde son logo"/>
   <div style={{height:8}}/>
   <ClubFind clubs={clubs} value={B} onPick={setB} exclude={A&&A.game} label="Même club, autre jeu"/>
@@ -6716,7 +6593,7 @@ function BotUnmatched({allPlayers,teamLogos,showToast}){const [tab,setTab]=useSt
   setRaw([...out.values()]);})();},[tab,raw]);
  const known=c=>!!(TEAM_LINK&&TEAM_LINK[tlKey(c.game,c.name)]);
  const list=(raw||[]).filter(c=>!known(c)).sort((x,y)=>x.game.localeCompare(y.game)||x.name.localeCompare(y.name));
- const link=async()=>{await saveTeamLink(sel.game,sel.name,tgt.name);showToast&&showToast("✓ "+sel.name+" → "+tgt.name+" (lié pour toujours)");setSel(null);setTgt(null);force(x=>x+1);};
+ const link=async()=>{await saveTeamLink(sel.game,sel.name,tgt.name);showToast&&showToast("✓ "+sel.name+" → "+tgt.name+"");setSel(null);setTgt(null);force(x=>x+1);};
  const T=(k,l)=><button onClick={()=>setTab(k)} style={{flex:1,height:38,borderRadius:10,border:"none",background:tab===k?"#7c3aed":"transparent",color:tab===k?"#fff":"#9ca3af",fontWeight:800,fontSize:13.5,cursor:"pointer"}}>{l}</button>;
  return <div style={_box}>
   <div style={{display:"flex",gap:4,background:"#0b1120",borderRadius:12,padding:4,marginBottom:12}}>{T("j","Joueurs")}{T("c","Clubs"+(raw?" · "+list.length:""))}</div>
@@ -6731,27 +6608,7 @@ function BotUnmatched({allPlayers,teamLogos,showToast}){const [tab,setTab]=useSt
    </div>;}))}
  </div>;}
 // ── Bot EV : lanceur — cocher les options, copier la commande exacte ──
-function BotLauncher(){const [st,setSt]=useState(()=>{try{return JSON.parse(localStorage.getItem("v8_launch")||"null")||{};}catch(e){return {};}});
- const S={apify:true,loop:false,every:10,jeux:{cs2:true,lol:true,dota:true,valo:false},headful:false,...st};const up=p=>{const n={...S,...p};setSt(n);try{localStorage.setItem("v8_launch",JSON.stringify(n));}catch(e){}};
- const j=Object.keys(S.jeux).filter(k=>S.jeux[k]);
- const cmd="python bot.py "+(S.loop?"--auto --every "+S.every:"--cycle"+(S.apify?" --apify":""))+(j.length&&j.join(",")!=="cs2,lol,dota"?" --jeux "+j.join(","):"")+(S.headful?" --headful":"");
- const [ok,setOk]=useState(false);const copy=()=>{try{navigator.clipboard.writeText(cmd);setOk(true);setTimeout(()=>setOk(false),1500);}catch(e){}};
- const Chk=({on,onClick,children})=><button onClick={onClick} style={{display:"inline-flex",alignItems:"center",gap:7,height:36,padding:"0 12px",borderRadius:10,border:"1px solid "+(on?"#8b5cf6":"#1F2937"),background:on?"rgba(124,58,237,.2)":"#0b1120",color:on?"#fff":"#9ca3af",fontWeight:700,fontSize:13,cursor:"pointer"}}><span style={{width:16,height:16,borderRadius:4,border:"1.5px solid "+(on?"#a78bfa":"#4b5563"),background:on?"#7c3aed":"transparent",color:"#fff",fontSize:11,display:"inline-flex",alignItems:"center",justifyContent:"center"}}>{on?"✓":""}</span>{children}</button>;
- return <div style={_box}>
-  <div style={{fontSize:15,fontWeight:900,color:"#fff",marginBottom:2}}>Lancer le bot</div>
-  <div style={{fontSize:12.5,color:"#9ca3af",marginBottom:12}}>Coche, copie, colle dans le terminal du PC.</div>
-  <div style={{fontSize:11,fontWeight:800,color:"#6b7489",letterSpacing:.4,marginBottom:6}}>QUAND</div>
-  <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}><Chk on={!S.loop} onClick={()=>up({loop:false})}>Une fois</Chk><Chk on={S.loop} onClick={()=>up({loop:true})}>En boucle</Chk>
-   {S.loop&&[1,5,10,15].map(n=><Chk key={n} on={S.every===n} onClick={()=>up({every:n})}>{n} min{n===1?" (live)":""}</Chk>)}</div>
-  <div style={{fontSize:11,fontWeight:800,color:"#6b7489",letterSpacing:.4,marginBottom:6}}>SOURCES</div>
-  <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}><Chk on>Betby</Chk>{!S.loop?<Chk on={S.apify} onClick={()=>up({apify:!S.apify})}>PrizePicks (Apify)</Chk>:<span style={{fontSize:12,color:"#9ca3af",alignSelf:"center"}}>PrizePicks : bouton « Lancer un run » de l'app</span>}</div>
-  <div style={{fontSize:11,fontWeight:800,color:"#6b7489",letterSpacing:.4,marginBottom:6}}>JEUX</div>
-  <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{[["cs2","CS2"],["lol","LoL"],["dota","Dota 2"],["valo","Valorant"]].map(([k,l])=><Chk key={k} on={!!S.jeux[k]} onClick={()=>up({jeux:{...S.jeux,[k]:!S.jeux[k]}})}>{l}</Chk>)}
-   <Chk on={S.headful} onClick={()=>up({headful:!S.headful})}>Voir le navigateur</Chk></div>
-  <div style={{display:"flex",gap:8,alignItems:"stretch"}}><code style={{flex:1,minWidth:0,background:"#05070d",border:"1px solid #1F2937",borderRadius:11,padding:"11px 12px",color:"#86efac",fontSize:13,fontFamily:"ui-monospace,Menlo,monospace",wordBreak:"break-all"}}>{cmd}</code>
-   <button onClick={copy} style={{width:84,borderRadius:11,border:"none",background:ok?"#22C55E":"#7c3aed",color:"#fff",fontWeight:900,fontSize:13.5,cursor:"pointer"}}>{ok?"Copié ✓":"Copier"}</button></div>
-  {!j.length&&<div style={{fontSize:12,color:"#fca5a5",marginTop:6}}>Coche au moins un jeu.</div>}
- </div>;}
+
 function AliasManager({allPlayers={},teamLogos={}}){
  const [rows,setRows]=useState(null);const [sel,setSel]=useState(null);const [cand,setCand]=useState(null);const [f,setF]=useState("");const [note,setNote]=useState(null);
  const idx=useMemo(()=>buildLogoIdx(teamLogos,allPlayers),[teamLogos,allPlayers]);
@@ -6837,86 +6694,7 @@ function BetbyLadder({rows,stat,player,per}){
    </div>);})}
  </div>);
 }
-function CutSearch({allPlayers={},teamLogos={}}){
- const GMAP={"CS2":"CS2","Dota 2":"Dota2","League of Legends":"LoL","Valorant":"Valorant"};
- const [q,setQ]=useState("");const [focus,setFocus]=useState(false);const [sel,setSel]=useState(null);const [rows,setRows]=useState(null);const [busy,setBusy]=useState(false);const [hist,setHist]=useState([]);
- // Joueurs connus : base de l'app + joueurs déjà vus par le bot
- useEffect(()=>{cloudDb("cut_history?select=player,pkey,game&order=at.desc&limit=3000").then(r=>{const m=new Map();(r||[]).forEach(x=>{if(!m.has(x.pkey))m.set(x.pkey,x);});setHist([...m.values()]);}).catch(()=>{});},[]);
- const cands=useMemo(()=>{const m=new Map();
-  hist.forEach(x=>m.set(x.pkey,{name:x.player,pkey:x.pkey,game:GMAP[x.game]||x.game,bot:true}));
-  Object.values(allPlayers||{}).forEach(p=>{if(!p||!p.name)return;const k=cutNorm(p.name);const o=m.get(k)||{name:p.name,pkey:k,game:p.game};m.set(k,{...o,name:p.name,game:p.game||o.game,team:p.team,role:p.role,photo:p.photo_url||p.avatar_url});});
-  return [...m.values()];},[hist,allPlayers]);
- const k=cutNorm(q);
- const sugg=k.length<1?[]:cands.filter(c=>c.pkey.includes(k)).sort((x,y)=>(y.pkey.startsWith(k)-x.pkey.startsWith(k))||((y.bot?1:0)-(x.bot?1:0))||x.name.length-y.name.length).slice(0,8);
- const [bRows,setBRows]=useState([]);const [detS,setDetS]=useState(null);
- const open=c=>{const hn=hist.find(x=>x.pkey===c.pkey);if(hn&&hn.player)c={...c,name:hn.player};setSel(c);setQ(c.name);setFocus(false);setBusy(true);setBRows([]);
-  cloudDb("betby_props?pkey=eq."+encodeURIComponent(c.pkey)+"&order=updated_at.desc&limit=200").then(r=>setBRows(Array.isArray(r)?r:[])).catch(()=>{});
-  cloudDb("cut_history?pkey=eq."+encodeURIComponent(c.pkey)+"&order=at.desc&limit=300").then(r=>{setRows(Array.isArray(r)?r:[]);setBusy(false);}).catch(()=>{setRows([]);setBusy(false);});};
- // Logos d'équipes : par nom normalisé
- const logoIdx=useMemo(()=>buildLogoIdx(teamLogos,allPlayers),[teamLogos,allPlayers]);
- const logoOf=(t,g)=>findLogo(logoIdx,t,g);
- const myTeam=sel&&sel.team?cutNorm(sel.team):"";
- const oppOf=match=>{if(!match)return "";const parts=String(match).split(/\s+vs\.?\s+/i);if(parts.length<2)return match;
-  if(myTeam){const i=parts.findIndex(t=>{const n=cutNorm(t);return n&&(n.includes(myTeam)||myTeam.includes(n));});if(i>=0)return parts[1-i];}return parts.join(" vs ");};
- const fmtD=t=>{if(t==null||t==="")return "";let v=t;if(/^\d+$/.test(String(t))){v=Number(t);if(v<1e12)v*=1000;}const d=new Date(v);return isNaN(d)?"":d.toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});};
- const box={background:"#0B1220",borderRadius:10,border:"1px solid rgba(255,255,255,.05)",overflow:"hidden",marginTop:8};
- const head={padding:"7px 10px",fontSize:11,fontWeight:800,color:"#A78BFA",borderBottom:"1px solid rgba(255,255,255,.05)"};
- const Opp=({name})=>{const u=logoOf(name,sel&&sel.game);return <span style={{display:"inline-flex",alignItems:"center",gap:5,minWidth:0}}>{u?<img src={u} alt="" style={{width:16,height:16,objectFit:"contain",borderRadius:3,flexShrink:0}} onError={e=>e.target.style.display="none"}/>:<span style={{width:16,height:16,borderRadius:3,background:"rgba(255,255,255,.06)",flexShrink:0}}/>}<span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{name||"—"}</span></span>;};
- const mine=rows||[];const stats=[...new Set([...mine.map(r=>r.stat),...bRows.map(r=>r.stat)])];
- return(<div style={{padding:"12px 14px",borderBottom:"1px solid "+SV.line,position:"relative"}}>
-  <div style={{position:"relative"}}>
-   <span style={{position:"absolute",left:11,top:11,color:"#6b7280"}}><Ic n="search" s={16}/></span>
-   <input value={q} onFocus={()=>setFocus(true)} onBlur={()=>setTimeout(()=>setFocus(false),150)} onChange={e=>{setQ(e.target.value);setSel(null);setRows(null);setFocus(true);}} placeholder="Joueur" style={{width:"100%",boxSizing:"border-box",height:42,borderRadius:11,border:"1px solid "+(focus?"#7C3AED":"#1F2937"),background:"#0B1220",color:"#fff",fontSize:14.5,padding:"0 34px 0 34px",fontFamily:"Inter,sans-serif",outline:"none"}}/>
-   {q&&<button onClick={()=>{setQ("");setSel(null);setRows(null);}} style={{position:"absolute",right:6,top:7,width:28,height:28,border:"none",background:"transparent",color:"#6b7280",cursor:"pointer",fontSize:16}}>×</button>}
-   {focus&&!sel&&sugg.length>0&&<div style={{position:"absolute",left:0,right:0,top:46,zIndex:30,background:"#111827",border:"1px solid #1F2937",borderRadius:12,overflow:"hidden",boxShadow:"0 14px 40px rgba(0,0,0,.6)"}}>
-    {sugg.map((c,i)=><button key={c.pkey} onMouseDown={e=>e.preventDefault()} onClick={()=>open(c)} style={{width:"100%",display:"flex",alignItems:"center",gap:10,padding:"9px 12px",border:"none",borderTop:i?"1px solid rgba(255,255,255,.05)":"none",background:"transparent",color:"#e5e7eb",cursor:"pointer",textAlign:"left",fontFamily:"Inter,sans-serif"}}>
-     <span style={{width:26,height:26,borderRadius:7,overflow:"hidden",flexShrink:0}}><GameLogo game={c.game} size={26}/></span>
-     <span style={{flex:1,minWidth:0}}><span style={{fontWeight:800,fontSize:14}}>{c.name}</span>{c.team&&<span style={{color:"#6b7280",fontSize:12,marginLeft:6}}>{c.team}</span>}</span>
-     {c.bot?<span style={{fontSize:10,fontWeight:800,color:"#22C55E",background:"rgba(34,197,94,.12)",padding:"2px 6px",borderRadius:6}}>cuts</span>:<span style={{fontSize:10,color:"#4b5563"}}>pas de cut</span>}
-    </button>)}</div>}
-  </div>
-  {busy&&<div style={{fontSize:12,color:"#6b7280",marginTop:8}}>Chargement…</div>}
-  {sel&&!busy&&rows&&!rows.length&&!bRows.length&&<div style={{fontSize:12,color:"#6b7280",marginTop:8}}>Aucun cut enregistré pour {sel.name}. Il apparaîtra au prochain run Apify où il a une ligne PrizePicks.</div>}
-  {sel&&!busy&&stats.map(st=>{const L=mine.filter(r=>r.stat===st);const word=st==="headshots"?"HS":"kills";
-   const pp=L.filter(r=>r.source==="pp").slice(0,10);
-   const last=(src,m)=>L.find(r=>r.source===src&&r.maps===m);
-   const betbyFor=r=>L.filter(x=>x.source==="betby"&&String(x.start||"").slice(0,13)===String(r.start||"").slice(0,13));
-   const byStart={};L.filter(r=>r.source==="pp").forEach(r=>{const kk=String(r.start||"").slice(0,16);const o=(byStart[kk]=byStart[kk]||{s:r.start});if(r.maps==="1+2"&&o.a==null)o.a=+r.line;if(r.maps==="3"&&o.b==null)o.b=+r.line;});
-   const pairs=Object.values(byStart).filter(o=>o.a!=null&&o.b!=null);const avg=pairs.length?pairs.reduce((t,o)=>t+o.b/o.a,0)/pairs.length:null;
-   const tile=(t,r,sub)=><div style={{flex:1,minWidth:0,background:"#0B1220",borderRadius:10,padding:"8px 9px",border:"1px solid rgba(255,255,255,.05)"}}><div style={{fontSize:10.5,color:"#6b7280",fontWeight:700}}>{t}</div><div style={{fontSize:18,fontWeight:900,color:r?"#fff":"#374151"}}>{r?r.line:"—"}</div><div style={{fontSize:10,color:"#8b93a7",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{r?sub(r):""}</div></div>;
-   return(<div key={st} style={{marginTop:12}}>
-    <div style={{fontSize:13,fontWeight:800,color:"#8b93a7",margin:"2px 2px 8px"}}>{st==="headshots"?"Headshots":"Kills"} · 10 derniers cuts</div>
-    {(()=>{const W=st==="headshots"?"HS":"Kills";const myLogo=logoOf(sel.team,sel.game);
-     // Betby actuel : match le plus récent, ligne principale par map
-     const bS=bRows.filter(r=>r.stat===st);const ev=bS.reduce((a,r)=>(!a||String(r.start||"")>String(a.start||""))?r:a,null);
-     const bMain=ev?[...new Set(bS.filter(r=>r.event_id===ev.event_id).map(r=>r.map))].sort().map(m=>bS.filter(r=>r.event_id===ev.event_id&&r.map===m).reduce((a,r)=>!a||Math.abs(r.odds_over-r.odds_under)<Math.abs(a.odds_over-a.odds_under)?r:a,null)):[];
-     const mt=r=>r.maps==="1+2"?"MAPS 1-2":r.maps==="1+2+3"?"MAPS 1-3":"MAP "+r.maps;
-     const ppCard=(r,i)=>{const opp=String(oppOf(r.match)||"").replace(/\s*MAPS?.*$/i,"");return <CutCard key={r.key} player={sel.name} team={sel.team||""} role={sel.role} photo={sel.photo} logo={myLogo} opp={opp} when={fmtD(r.start||r.at)} hot={i===0} tag="PP"
-       foot={(r.line/r.maps.split("+").length).toFixed(2)+" / map · Betby"} back={<BetbyMini rows={bRows} stat={st} per={r.line/r.maps.split("+").length}/>}><BigLine v={r.line} l={mt(r)+" "+W}/></CutCard>;};
-     const bbCard=ev&&<CutCard key="bb" player={sel.name} team={sel.team||""} role={sel.role} logo={myLogo} opp={oppOf(ev.match)} when={fmtD(ev.start)} tag="BETBY"
-       foot={"MAJ "+fmtD(ev.updated_at)}>{bMain.map(r=><BigLine key={r.key} v={r.line} l={"MAP "+r.map} odds={r.odds_under}/>)}</CutCard>;
-     return <>
-      {pp[0]&&<div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>{ppCard(pp[0],0)}
-       <div style={{background:"#1a1d24",border:"1.5px solid rgba(255,255,255,.06)",borderRadius:16,overflow:"hidden",display:"flex",flexDirection:"column",minWidth:0}}>
-        <div style={{padding:"10px 12px 8px",fontSize:12,fontWeight:800,color:"#cbd5e1",borderBottom:"1px solid rgba(255,255,255,.06)",display:"flex",justifyContent:"space-between"}}><span>Anciens cuts</span><span style={{color:"#6b7280",fontWeight:700}}>PP</span></div>
-        {pp.length>1?pp.slice(1).map(r=>{const opp=String(oppOf(r.match)||"").replace(/\s*MAPS?.*$/i,"");const u=logoOf(opp,sel.game);return(
-         <div key={r.key} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 10px",borderTop:"1px solid rgba(255,255,255,.04)"}}>
-          <div style={{fontSize:10.5,color:"#8b93a7",lineHeight:1.2,width:38,flexShrink:0}}>{fmtD(r.start||r.at).split(" ")[0]}<br/><span style={{color:"#5b6478"}}>{fmtD(r.start||r.at).split(" ")[1]}</span></div>
-          <div style={{flex:1,minWidth:0,display:"flex",alignItems:"center",gap:5}}>{u?<img src={u} alt="" style={{width:16,height:16,objectFit:"contain",flexShrink:0}}/>:null}<span style={{fontSize:12.5,fontWeight:700,color:"#e5e7eb",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{opp?teamAbbr(opp):"?"}</span></div>
-          <div style={{textAlign:"right",flexShrink:0}}><div style={{fontSize:15,fontWeight:900,color:"#fff"}}>{r.line}</div><div style={{fontSize:9.5,color:"#9ca3af",fontWeight:700}}>{mt(r)}</div></div>
-         </div>);})
-         :<div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",padding:16,fontSize:12,color:"#4b5563",textAlign:"center"}}>Aucun ancien cut.</div>}
-       </div></div>}
-      {!pp.length&&!ev&&<div style={{fontSize:12,color:"#6b7280",padding:"6px 2px"}}>Aucune ligne enregistrée.</div>}
-     </>;})()}
-    <BetbyLadder rows={bRows} stat={st} player={sel.name} per={pp[0]?pp[0].line/pp[0].maps.split("+").length:null}/>
-    <div style={box}><div style={head}>Compilation Map 1+2 → Map 3 {avg!=null&&<span style={{color:"#22C55E",marginLeft:6}}>Map 3 ≈ {(avg*100).toFixed(0)}% du cut 1+2</span>}</div>
-     {pairs.length?pairs.slice(0,10).map((o,i)=><div key={i} style={{display:"flex",justifyContent:"space-between",padding:"7px 10px",fontSize:12.5,color:"#cbd5e1",borderTop:"1px solid rgba(255,255,255,.03)"}}><span style={{color:"#8b93a7"}}>{fmtD(o.s)}</span><span>1+2 <b>{o.a}</b> → Map 3 <b>{o.b}</b></span><span style={{color:"#A78BFA",fontWeight:700}}>{(o.b/o.a*100).toFixed(0)}%</span></div>)
-      :<div style={{padding:"8px 10px",fontSize:12,color:"#6b7280"}}>Pas encore de match avec un cut Map 1+2 et un cut Map 3.</div>}</div>
-   </div>);})}
-  {detS&&sel&&<BetbyModal rows={bRows} stat={detS.st} player={sel.name} per={detS.per} onClose={()=>setDetS(null)}/>}
- </div>);
-}
+
 
 // ── Quoi jouer : cut PrizePicks → Under par map à jouer (Map 1+2 / Map 1+2+3) ──
 // ── Compte impôt : ce que tu as mis de côté (en $ CA) comparé à l'impôt estimé ──
@@ -7024,9 +6802,9 @@ function BankrollManager({bkrolls=[],setBkrolls,season,setSeason,bets=[],bankrol
  const allN=bets.filter(b=>b.status!=="pending").length,allP=bets.filter(b=>b.status!=="pending").reduce((t,b)=>t+(Number(b.profit)||0),0);
  const Card=({x,all})=>{const on=all?season==="all":season===x.id;const p=all?allP:x.p,n=all?allN:x.n;const c=p>=0?"#22C55E":"#EF4444";
   return <div style={{position:"relative",borderRadius:18,border:"1.5px solid "+(on?"#8b5cf6":"rgba(255,255,255,.08)"),background:on?"radial-gradient(130% 140% at 100% 0%,rgba(139,92,246,.3),rgba(17,24,39,0) 60%),#111827":"#111827",boxShadow:on?"0 10px 30px rgba(124,58,237,.25)":"none",marginBottom:10,overflow:"hidden"}}>
-   <button onClick={()=>{if(!on)setAsk(all?{id:"all",name:"Tout l'historique"}:x);}} style={{width:"100%",display:"block",padding:"16px 16px 14px",background:"transparent",border:"none",cursor:on?"default":"pointer",textAlign:"left",fontFamily:"Inter,sans-serif"}}>
+   <button onClick={()=>{}} style={{width:"100%",display:"block",padding:"16px 16px 14px",background:"transparent",border:"none",cursor:on?"default":"pointer",textAlign:"left",fontFamily:"Inter,sans-serif"}}>
     <div style={{display:"flex",alignItems:"center",gap:8,paddingRight:all?0:44}}><b style={{fontSize:17,color:"#fff"}}>{all?"Tout l'historique":x.name}</b>
-     {on?<span style={{fontSize:10.5,fontWeight:900,color:"#ede9fe",background:"#7c3aed",padding:"3px 8px",borderRadius:6}}>ACTIVE</span>:<span style={{fontSize:10.5,fontWeight:800,color:"#9ca3af",border:"1px solid rgba(255,255,255,.12)",padding:"2px 7px",borderRadius:6}}>Activer</span>}</div>
+</div>
     <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginTop:12}}>
      <div style={{background:"rgba(0,0,0,.25)",borderRadius:12,padding:"10px 12px"}}><div style={{fontSize:10.5,fontWeight:800,color:"#9ca3af",letterSpacing:".6px"}}>PARIS</div><div style={{fontSize:22,fontWeight:900,color:"#eef1f7"}}>{n.toLocaleString("fr-CA")}</div></div>
      <div style={{background:"rgba(0,0,0,.25)",borderRadius:12,padding:"10px 12px"}}><div style={{fontSize:10.5,fontWeight:800,color:"#9ca3af",letterSpacing:".6px"}}>BÉNÉFICE</div><div style={{fontSize:22,fontWeight:900,color:c}}>{fmtM(p)}</div></div>
@@ -7251,7 +7029,8 @@ function simMoney(raw,cap,S,real,seen,ots){
     else if(Ls&&!window.__betMiss)window.__betMiss={sim:b.player+" M"+x.map+" "+x.side+" "+ln,mine:Ls.join("/")};}
    if(x.mode==="live"&&T.live.on)tg.push(T.live);if(x.mode==="draft"&&T.draft.on)tg.push(T.draft);if(seen&&x.at&&new Date(x.at).getTime()>seen&&st==="pending"&&T.neu.on)tg.push(T.neu);
    if(ots&&T.ot.on){const [A,B]=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i);const pr=rsPair(A,B);const st=x.start&&!isNaN(new Date(x.start))?new Date(x.start):new Date((x.day||"")+"T12:00:00");
-    if([-1,0,1].some(n=>{const d=rsDay(new Date(st.getTime()+n*864e5));return ots.has(pr+"|"+d+"|"+x.map)||ots.has(pr+"|"+d+"|m"+x.map);}))tg.push(T.ot);}
+    const tk=String(x.match||"").replace(/\s*MAPS?\s*\d.*$/i,"").split(/\s+vs\.?\s+/i).map(teamKey).sort().join("~");
+    if([-1,0,1].some(n=>{const d=rsDay(new Date(st.getTime()+n*864e5));return ots.has(pr+"|"+d+"|"+x.map)||ots.has(pr+"|"+d+"|m"+x.map)||ots.has("K:"+tk+"|"+d+"|"+x.map);})||ots.has("K:"+tk+"|"+String(x.start||x.day||"").slice(0,10)+"|"+x.map))tg.push(T.ot);}
    out.push({...b,isLive:false,tags:tg,_x:x,_pct:pct,_u:u,stake:S.units?Math.round(pct*100)/100:Math.round(pct*u*100)/100,profit:S.units?pU:p$,_p$:p$});});
   bk+=dp;});
  try{window.__betDiag={mine:_nr,hit:_hit};}catch(e){}
@@ -7260,7 +7039,7 @@ function SimSettings({S,up,cap}){const Row=({on,onClick,t,sub})=><button onClick
   <span style={{flex:1}}><b style={{fontSize:14.5}}>{t}</b></span>
   <span style={{width:44,height:26,borderRadius:13,background:on?"#7c3aed":"#374151",position:"relative",flexShrink:0}}><span style={{position:"absolute",top:3,left:on?21:3,width:20,height:20,borderRadius:"50%",background:"#fff",transition:"left .15s"}}/></span></button>;
  return <div style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderRadius:16,overflow:"hidden"}}>
-  <div style={{padding:"12px 14px",fontSize:12.5,color:"#9ca3af"}}>Bankroll Simulation = bankroll <b style={{color:"#fff"}}>Saison 2027</b> : {Math.round(Number(cap)||0).toLocaleString("fr-CA")} {CUR} → 1 % = {Math.round((Number(cap)||0))/100} {CUR}</div>
+  <div style={{padding:"12px 14px",fontSize:12.5,color:"#9ca3af"}}>Bankroll Simulation = ta bankroll : {Math.round(Number(cap)||0).toLocaleString("fr-CA")} {CUR} → 1 % = {Math.round((Number(cap)||0))/100} {CUR}</div>
   <div style={{padding:"0 14px 10px",fontSize:12,color:"#9ca3af"}}>+BET : {(window.__betDiag||{}).mine||0} paris de Mes Paris lus · {(window.__betDiag||{}).hit||0} paris Simulation tagués{window.__betMiss?" · ex. ligne non retenue : Simulation "+window.__betMiss.sim+" / ta ligne "+window.__betMiss.mine:""}</div>
   <Row on={S.units} onClick={()=>up({units:!S.units})} t="Afficher en unités (U)" sub="1 U = 1 % de la bankroll"/>
   <Row on={S.compound} onClick={()=>up({compound:!S.compound})} t="Intérêt composé (visuel)" sub="Chaque jour, 1 % est recalculé sur la bk du début de journée (5 000 → 5 400 : 1 U = 54)"/>
@@ -7321,7 +7100,7 @@ function SimSummary({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const 
   <table style={{width:"100%",borderCollapse:"collapse",fontFamily:F}}><thead><tr><th style={{...th,textAlign:"left"}}>{first}</th><th style={th}>Bilan</th><th style={th}>Net</th><th style={th}>ROI</th></tr></thead>
   <tbody>{rows.map((r,i)=><tr key={i}><td style={{...td,textAlign:"left",borderBottom:i===rows.length-1?"none":td.borderBottom}}>{r.label}</td><td style={{...td,borderBottom:i===rows.length-1?"none":td.borderBottom}}>{r.a.w}-{r.a.l}</td>
    <td style={{...td,color:col(r.a.p),fontWeight:600,borderBottom:i===rows.length-1?"none":td.borderBottom}}>{money(r.a.p)}</td><td style={{...td,color:col(r.a.roi),borderBottom:i===rows.length-1?"none":td.borderBottom}}>{r.a.st?(r.a.roi>=0?"":"−")+Math.abs(r.a.roi).toFixed(1)+" %":"–"}</td></tr>)}</tbody></table></section>;
- const badge=t=><span style={{fontSize:12,fontWeight:700,color:t.c,background:t.c+"22",border:"1px solid "+t.c+"66",padding:"2px 8px",borderRadius:6}}>{t.t}</span>;
+ const badge=t=>t.t;
  return <div style={{fontFamily:F}}>
   <div style={{display:"flex",gap:6,marginBottom:12,flexWrap:"wrap"}}>
    <button onClick={()=>setGs([])} aria-pressed={!gs.length} style={{height:36,padding:"0 14px",borderRadius:10,border:"1px solid "+(!gs.length?"#8b5cf6":"rgba(255,255,255,.08)"),background:!gs.length?"rgba(124,58,237,.2)":"transparent",color:!gs.length?"#fff":"#9ca3af",fontWeight:700,fontSize:14,cursor:"pointer",fontFamily:F}}>Tous</button>
@@ -7338,20 +7117,20 @@ function SimGameExtra({game,bets,f={},setF}){const [S]=useSimSet();const U=S.uni
  const L=(bets||[]).filter(b=>GNORM(b.game)===g);const tags=f.tags||[];
  const keys=["bot","sim","bet","live","ot"].concat(g==="LoL"?["draft"]:[]);const T=S.tags;
  const togOu=k=>setF&&setF({...f,ou:f.ou===k?null:k});const togTag=t=>setF&&setF({...f,tags:tags.includes(t)?tags.filter(x=>x!==t):[...tags,t]});
- const Line=({l,c,a,on,onClick})=><button onClick={onClick} aria-pressed={!!on} style={{width:"100%",display:"grid",gridTemplateColumns:"78px minmax(0,1fr) auto",alignItems:"center",gap:8,padding:"9px 14px",border:"none",borderTop:"1px solid #1F2937",background:on?c+"14":"transparent",cursor:"pointer",textAlign:"left",fontFamily:"Inter,sans-serif"}}>
-  <span style={{fontSize:11,fontWeight:900,color:on?"#0b1120":c,background:on?c:c+"1f",border:"1px solid "+c+(on?"":"55"),padding:"3px 0",borderRadius:6,textAlign:"center"}}>{on?"✓ ":""}{l}</span>
-  <span style={{fontSize:12.5,color:"#cbd5e1"}}>{a.n?<><b style={{color:"#fff"}}>{a.w}-{a.l}</b> · {a.st?a.wr.toFixed(1)+"%":"–"} · ROI <b style={{color:a.roi>=0?"#22C55E":"#EF4444"}}>{a.st?(a.roi>=0?"+":"")+a.roi.toFixed(1)+"%":"–"}</b>{a.pend?<span style={{color:"#6b7280"}}> · {a.pend} en cours</span>:null}</>:<span style={{color:"#6b7280"}}>Aucun pari</span>}</span>
-  <b style={{fontSize:14,color:a.p>=0?"#22C55E":"#EF4444",fontVariantNumeric:"tabular-nums"}}>{a.n?fmtM(a.p,U):""}</b></button>;
- const H=({t})=><div style={{fontSize:10.5,fontWeight:800,color:"#6b7489",letterSpacing:1,padding:"12px 14px 6px"}}>{t}</div>;
+ const Line=({l,c,a,on,onClick})=><button onClick={onClick} aria-pressed={!!on} style={{width:"100%",display:"grid",gridTemplateColumns:"72px minmax(0,1fr) auto",alignItems:"center",gap:10,padding:"11px 14px",border:"none",borderTop:"1px solid rgba(255,255,255,.05)",background:on?"rgba(255,255,255,.06)":"transparent",cursor:"pointer",textAlign:"left",fontFamily:"'Barlow',Inter,sans-serif"}}>
+  <span style={{fontSize:14,fontWeight:on?700:600,color:on?"#fff":"#cbd5e1",display:"flex",alignItems:"center",gap:6}}><span style={{width:6,height:6,borderRadius:"50%",background:on?"#a78bfa":"transparent",border:"1px solid "+(on?"#a78bfa":"#4b5563"),flexShrink:0}}/>{l}</span>
+  <span style={{fontSize:14,color:"#9ca3af",fontVariantNumeric:"tabular-nums"}}>{a.n?<><span style={{color:"#e5e7eb"}}>{a.w}-{a.l}</span> · {a.st?a.wr.toFixed(1)+" %":"–"} · <span style={{color:a.roi>=0?"#22C55E":"#F87171"}}>{a.st?(a.roi>=0?"+":"")+a.roi.toFixed(1)+" %":"–"}</span></>:"—"}</span>
+  <b style={{fontSize:15,fontWeight:600,color:a.p>=0?"#22C55E":"#F87171",fontVariantNumeric:"tabular-nums"}}>{a.n?fmtM(a.p,U):""}</b></button>;
+ const H=({t})=><div style={{fontSize:12,fontWeight:600,color:"#6b7489",padding:"14px 14px 6px",fontFamily:"'Barlow',Inter,sans-serif"}}>{t}</div>;
  const act=!!(f.ou||tags.length);
  return <div style={{paddingBottom:6}}>
   {act&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 14px",background:"rgba(124,58,237,.12)",borderTop:"1px solid #1F2937",fontSize:12,color:"#c4b5fd",fontWeight:700}}>
-   <span style={{flex:1}}>Filtre : {[f.ou==="over"?"Over":f.ou==="under"?"Under":null,...tags].filter(Boolean).join(" + ")} — toute la section {game} est filtrée</span>
+   <span style={{flex:1}}>{[f.ou==="over"?"Over":f.ou==="under"?"Under":null,...tags].filter(Boolean).join(" + ")}</span>
    <button onClick={()=>setF({})} style={{height:28,padding:"0 10px",borderRadius:8,border:"1px solid #7c3aed",background:"transparent",color:"#fff",fontWeight:800,fontSize:12,cursor:"pointer"}}>Effacer</button></div>}
-  <Line l="OVER" c="#22C55E" on={f.ou==="over"} onClick={()=>togOu("over")} a={simAgg(L.filter(b=>_ouOf(b)==="over"))}/>
-  <Line l="UNDER" c="#F87171" on={f.ou==="under"} onClick={()=>togOu("under")} a={simAgg(L.filter(b=>_ouOf(b)==="under"))}/>
-  <H t="TAGS (PLUSIEURS POSSIBLES)"/>
-  {keys.map(k=>{const t=T[k];return <Line key={k} l={t.t} c={t.c} on={tags.includes(t.t)} onClick={()=>togTag(t.t)} a={simAgg(L.filter(b=>(b.tags||[]).some(x=>x.t===t.t)))}/>;})}
+  <Line l="Over" on={f.ou==="over"} onClick={()=>togOu("over")} a={simAgg(L.filter(b=>_ouOf(b)==="over"))}/>
+  <Line l="Under" on={f.ou==="under"} onClick={()=>togOu("under")} a={simAgg(L.filter(b=>_ouOf(b)==="under"))}/>
+  <H t="Tags"/>
+  {keys.map(k=>{const t=T[k];return <Line key={k} l={t.t} on={tags.includes(t.t)} onClick={()=>togTag(t.t)} a={simAgg(L.filter(b=>(b.tags||[]).some(x=>x.t===t.t)))}/>;})}
  </div>;}
 function SimTagStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const [ou,setOu]=useState("all");const [open,setOpen]=useState(null);
  const B=useMemo(()=>(bets||[]).filter(b=>ou==="all"||_ouOf(b)===ou),[bets,ou]);
@@ -7366,10 +7145,10 @@ function SimTagStats({bets}){const [S]=useSimSet();const U=S.units?"U":CUR;const
  return <div>
   <div style={{display:"flex",gap:6,marginBottom:10}}>{chip("all","Tous","#8b5cf6")}{chip("over","Over","#22C55E")}{chip("under","Under","#F87171")}{chip("duel","Duel","#A78BFA")}</div>
   {!groups.length&&<div style={{padding:"30px 0",textAlign:"center",color:"#6b7280",fontSize:13}}>Aucun pari.</div>}
-  {groups.map(g=>{const on=open===g.t;return <div key={g.t} style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderLeft:"3px solid "+g.c,borderRadius:14,marginBottom:8,overflow:"hidden"}}>
+  {groups.map(g=>{const on=open===g.t;return <div key={g.t} style={{background:"#111827",border:"1px solid rgba(255,255,255,.08)",borderRadius:14,marginBottom:8,overflow:"hidden"}}>
    <button onClick={()=>setOpen(on?null:g.t)} aria-expanded={on} style={{width:"100%",background:"transparent",border:"none",padding:"12px 14px",cursor:"pointer",textAlign:"left",color:"inherit"}}>
     <div style={{display:"flex",alignItems:"center",gap:10}}>
-     <span style={{fontSize:11,fontWeight:900,color:g.c,background:g.c+"1f",border:"1px solid "+g.c+"55",padding:"2px 8px",borderRadius:5}}>{g.t}</span>
+     <span style={{fontSize:15,fontWeight:700,color:"#f3f4f6",fontFamily:"'Barlow',Inter,sans-serif"}}>{g.t}</span>
      <span style={{flex:1,fontSize:12,color:"#9ca3af"}}>{g.n} paris{g.pend?" · "+g.pend+" en cours":""}</span>
      <b style={{fontSize:17,color:g.p>=0?"#22C55E":"#EF4444",fontVariantNumeric:"tabular-nums"}}>{fmtM(g.p,U)}</b><span style={{color:"#6b7280",fontSize:12}}>{on?"▴":"▾"}</span></div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginTop:10}}>
@@ -7475,7 +7254,7 @@ function SimulationTab({allPlayers={},onStats,cap=1000,realBets=EMPTY_ARR}){
  useEffect(()=>{const t=setInterval(()=>{if(!document.hidden)load(true);},180000);return()=>clearInterval(t);},[load]);
  const [ots,setOts]=useState(null);
  useEffect(()=>{Promise.all([cloudDb("map_results?ot=eq.true&select=match_key,map_no&limit=10000").catch(()=>[]),cloudDb("match_ot?ot=eq.true&select=key,match,day,map&limit=5000").catch(()=>[])]).then(([a,b])=>{const S=new Set();
-   (a||[]).forEach(x=>S.add(x.match_key+"|"+x.map_no));(b||[]).forEach(x=>{const [A,B]=String(x.match||"").split(/\s+vs\.?\s+/i);if(x.day)S.add(rsPair(A,B)+"|"+x.day+"|"+x.map);});setOts(S);}).catch(()=>setOts(new Set()));},[]);
+   (a||[]).forEach(x=>S.add(x.match_key+"|"+x.map_no));(b||[]).forEach(x=>{if(x.key)S.add("K:"+x.key);const [A,B]=String(x.match||"").split(/\s+vs\.?\s+/i);if(x.day)S.add(rsPair(A,B)+"|"+x.day+"|"+x.map);});setOts(S);}).catch(()=>setOts(new Set()));},[]);
  const M=useMemo(()=>raw?simMoney(raw,cap,S,realBets,seen,ots):{bets:[],bk:cap},[raw,cap,S,realBets,seen,ots]);const rows=raw?M.bets:null;
  const L=Array.isArray(rows)?rows:[];
  const settledAll=useMemo(()=>L.filter(b=>b.status==="won"||b.status==="lost"),[L]);
@@ -7500,7 +7279,7 @@ function SimulationTab({allPlayers={},onStats,cap=1000,realBets=EMPTY_ARR}){
   {tab==="reglages"&&<SimSettings S={S} up={up} cap={cap}/>}
   {rows&&tab==="apercu"&&<div className="home-grid">
    <div style={{display:"flex",alignItems:"flex-end",justifyContent:"space-between",margin:"2px 0 12px"}}>
-    <div><div style={{fontSize:22,fontWeight:900,color:"#f3f4f6",letterSpacing:"-.6px"}}>Simulation</div><div style={{fontSize:11.5,color:"#6b7280",fontWeight:600}}>Paris fictifs du bot · bk Saison 2027</div></div>
+    <div><div style={{fontSize:22,fontWeight:900,color:"#f3f4f6",letterSpacing:"-.6px"}}>Simulation</div><div style={{fontSize:11.5,color:"#6b7280",fontWeight:600}}>Paris fictifs du bot</div></div>
     <div style={{textAlign:"right"}}><div style={{fontSize:12,color:"#9ca3af",fontWeight:600}}>Profit net</div>
      <div style={{fontSize:28,fontWeight:900,color:profit>=0?"#22C55E":"#EF4444",letterSpacing:"-1px",lineHeight:1.05}}>{fmtM(profit,U)}</div></div>
    </div>
@@ -8470,8 +8249,8 @@ const [suiviOpen,setSuiviOpen]=useState({ev:true,res:true,roster:false,tournois:
  const season="s2027";const setSeason=()=>{};
  // Bankrolls nommées : chaque bankroll va de sa date de début jusqu'au début de la suivante
  const [bkrolls,setBkrollsRaw]=useState(()=>{let old=null;try{old=JSON.parse(localStorage.getItem("v8_bk2027")||"null")||(JSON.parse(localStorage.getItem("v7_bkrolls")||"[]").slice(-1)[0]);}catch(e){}
-  return [{...(old||{}),id:"s2027",name:"Saison 2027",from:"2000-01-01"}];});
- const setBkrolls=v=>setBkrollsRaw(prev=>{const n=(typeof v==="function"?v(prev):v);const one={...(prev[0]||{}),...((n&&n.find(x=>x.id==="s2027"))||{}),id:"s2027",name:"Saison 2027",from:"2000-01-01"};try{localStorage.setItem("v8_bk2027",JSON.stringify(one));localStorage.removeItem("v7_bkrolls");localStorage.removeItem("v7_season");}catch(e){}return [one];});
+  return [{...(old||{}),id:"s2027",name:"Bankroll",from:"2000-01-01"}];});
+ const setBkrolls=v=>setBkrollsRaw(prev=>{const n=(typeof v==="function"?v(prev):v);const one={...(prev[0]||{}),...((n&&n.find(x=>x.id==="s2027"))||{}),id:"s2027",name:"Bankroll",from:"2000-01-01"};try{localStorage.setItem("v8_bk2027",JSON.stringify(one));localStorage.removeItem("v7_bkrolls");localStorage.removeItem("v7_season");}catch(e){}return [one];});
  const [bkFlows,setBkFlowsRaw]=useState(()=>{try{const s=localStorage.getItem("v7_bk_flows");return s?JSON.parse(s):[];}catch(e){return[];}});
  const setBkFlows=v=>setBkFlowsRaw(prev=>{const n=typeof v==="function"?v(prev):v;try{localStorage.setItem("v7_bk_flows",JSON.stringify(n));}catch(e){}return n;});
  const [bkCap,setBkCapRaw]=useState(()=>{try{return parseFloat(localStorage.getItem("v7_bk_cap"))||500;}catch(e){return 500;}});
@@ -10095,7 +9874,6 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  // Over: edge = ppPerMap - bk (positive when PP line > bk line)
  // Under: edge = bk - ppPerMap (positive when bk line > PP line)
  return parseFloat((form.overUnder==="Over"?ppPerMap-bk:bk-ppPerMap).toFixed(2));
- return null;
  })();
  const newBet={
  id:Date.now(),updatedAt:Date.now(),player:form.player,description:desc,overUnder:form.overUnder,
@@ -12111,10 +11889,10 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  <div className="view-enter" style={{display:statsDrill?"none":"block"}}>
  <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
  <div style={{fontSize:16,fontWeight:800,textTransform:"none",letterSpacing:0,color:"#dce8ff"}}>{simMode?"Stats Simulation":"Statistiques"}</div>
- {simMode?<button onClick={()=>{setStatsSim(null);setStatsMonth("");setStatsTab("sim");}} style={{height:36,padding:"0 12px",borderRadius:10,border:"1px solid rgba(56,189,248,.6)",background:"rgba(56,189,248,.15)",color:"#e0f2fe",fontSize:13,fontWeight:800,cursor:"pointer",whiteSpace:"nowrap"}}>← Retour</button>:<span style={{height:36,display:"inline-flex",alignItems:"center",padding:"0 10px",borderRadius:10,border:"1px solid rgba(167,139,250,.6)",background:"rgba(124,58,237,.18)",color:"#fff",fontSize:13,fontWeight:800}}>Saison 2027</span>}
+ {simMode?<button onClick={()=>{setStatsSim(null);setStatsMonth("");setStatsTab("sim");}} style={{height:36,padding:"0 12px",borderRadius:10,border:"1px solid rgba(56,189,248,.6)",background:"rgba(56,189,248,.15)",color:"#e0f2fe",fontSize:13,fontWeight:800,cursor:"pointer",whiteSpace:"nowrap"}}>← Retour</button>:null}
  <select value={statsMonth} onChange={e=>setStatsMonth(e.target.value)} aria-label="Mois"
   style={{marginLeft:"auto",height:36,padding:"0 12px",borderRadius:10,border:"1px solid "+(statsMonth?"rgba(167,139,250,.6)":"rgba(255,255,255,.1)"),background:statsMonth?"rgba(124,58,237,.18)":"#0f1524",color:"#fff",fontSize:13,fontWeight:700,fontFamily:"Inter,sans-serif",colorScheme:"dark"}}>
-  <option value="">{season==="all"?"Tout l'historique":"Toute la saison"}</option>
+  <option value="">Tous les mois</option>
   {statsMonths.map(k=>{const l=new Date(k+"-15").toLocaleDateString("fr-FR",{month:"long",year:"numeric"});return <option key={k} value={k}>{l.charAt(0).toUpperCase()+l.slice(1)}</option>;})}
  </select>
  </div>
@@ -14186,7 +13964,7 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
 
  <SuiviLabel>CLUBS LIÉS ENTRE JEUX</SuiviLabel>
  <ClubLinks showToast={showToast}/>
- <SuiviLabel>BOT · NON RECONNUS (PRIZEPICKS / BETBY)</SuiviLabel>
+ <SuiviLabel>NON RECONNUS</SuiviLabel>
  <BotUnmatched allPlayers={allPlayers} teamLogos={teamLogos} showToast={showToast}/>
 
  <SuiviLabel>DONNÉES & SAUVEGARDE</SuiviLabel>
