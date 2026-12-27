@@ -369,7 +369,7 @@ function BankrollChart({points,h=150,unit:unit0}){const unit=unit0||(CUR==="€"
  );
  const W=400,H=h,pad={t:12,b:24,l:56,r:36};
  const vals=points.map(p=>p.v);
- const min=Math.min(...vals),max=Math.max(...vals);
+ const min=_minDe(vals),max=_maxDe(vals);
  const range=max-min||1;
  const yMin=min-range*0.04;
  const yMax=max+range*0.12;
@@ -480,7 +480,7 @@ function CandleChart({points,h=155,tf="day"}){
  if(candles.length<2)return(<div style={{height:h,display:"flex",alignItems:"center",justifyContent:"center",color:"#6B7280",fontSize:13}}>Pas assez de données</div>);
  const W=400,H=h,pad={t:10,b:22,l:44,r:10};
  const allVals=candles.flatMap(c=>[c.high,c.low]);
- const vMin=Math.min(...allVals),vMax=Math.max(...allVals);
+ const vMin=_minDe(allVals),vMax=_maxDe(allVals);
  const vRange=(vMax-vMin)||1;
  const yMin=vMin-vRange*0.06,yMax=vMax+vRange*0.1;
  const yRange=yMax-yMin;
@@ -646,6 +646,9 @@ function LinesBlock({game,bets=[],allPlayers={},onPlayer}){
  </>;
 }
 
+// min / max d'une longue liste : Math.min(...liste) fait planter Safari au-delà de ~65 000 valeurs
+const _minDe=(L,d=Infinity)=>{let m=d;for(const v of L)if(v<m)m=v;return m;};
+const _maxDe=(L,d=-Infinity)=>{let m=d;for(const v of L)if(v>m)m=v;return m;};
 const CURS=()=>CUR==="€"?"\u00a0€":"$";
 const setCur=c=>{CUR=c;try{localStorage.setItem("v8_cur",c);}catch(e){}};
 let CUR=(()=>{try{return localStorage.getItem("v8_cur")||"$";}catch(e){return "$";}})();
@@ -4498,7 +4501,7 @@ function Explorer({bets,allPlayers,initial=[],title,onClose,teamLogos={},bkPhoto
     </div>
    </div>
    {list.length>=3&&(()=>{const srt=[...list].sort((a,b)=>String(a.datetime||"").localeCompare(String(b.datetime||"")));let c=0;const pts=[0,...srt.map(b=>(c+=b.profit||0))];
-    const W=560,H=90,mn=Math.min(...pts),mx=Math.max(...pts),rg=mx-mn||1;const xy=pts.map((v,i)=>[i/(pts.length-1)*W,H-6-(v-mn)/rg*(H-12)]);
+    const W=560,H=90,mn=_minDe(pts),mx=_maxDe(pts),rg=mx-mn||1;const xy=pts.map((v,i)=>[i/(pts.length-1)*W,H-6-(v-mn)/rg*(H-12)]);
     const d="M"+xy.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" L");const z=H-6-(0-mn)/rg*(H-12);const up=c>=0;
     const half=Math.floor(srt.length/2);const p1=srt.slice(0,half).reduce((t,b)=>t+(b.profit||0),0),p2=srt.slice(half).reduce((t,b)=>t+(b.profit||0),0);
     return <Card t="Évolution" right={<span style={{fontSize:12,fontWeight:700,color:p2>=p1?"#22C55E":"#EF4444"}}>{p2>=p1?"En hausse":"En baisse"} récemment</span>}>
@@ -7007,12 +7010,16 @@ function simRuleOk(x){const g=GNORM(x.game);const e=Number(x.edge)||0,o=Number(x
  if(["CS2","Dota2","Valorant"].includes(g)&&e<1.75-1e-9&&o<1.6-1e-9)return false;return true;}
 // % du pot → montant selon la bankroll Saison 2027 (intérêt composé : 1 % recalculé chaque jour sur la bk du début de journée)
 function simMoney(raw,cap,S,real,seen,ots){
- const C=Number(cap)||1000;const byDay={};const one=new Set();
+ const C=Number(cap)||1000;const byDay={};
  // doublons : on garde UN pari par joueur·stat·côté·map·match — de préférence celui du bot (tag BOT jamais perdu)
- {const keep=new Map();[...raw].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||""))).forEach(x=>{const k=[x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match)].join("|")+(x.is_ev?"|L"+Number(x.line):"");const o=keep.get(k);
-   if(!o)keep.set(k,x);else if(x.is_ev&&!o.is_ev)keep.set(k,x);});
-  const evMap=new Set([...keep.values()].filter(x=>x.is_ev).map(x=>[x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match)].join("|")));
-  raw=[...keep.values()].filter(x=>x.is_ev||!evMap.has([x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match)].join("|")));}
+ //  · même affiche rejouée un autre jour = autre match (écart de plus d'un jour) · duels contre deux adversaires = deux paris
+ {const base=x=>[x.pkey||cutNorm(x.player),x.stat,x.side,x.map,simMatchK(x.match),x.kind==="duel"||x.stat==="duel"?cutNorm(x.vs):""].join("|");
+  const jour=x=>{const t=new Date(String(x.day||x.start||x.at||"").slice(0,10)+"T12:00:00").getTime();return isNaN(t)?0:Math.round(t/864e5);};
+  const groupes=new Map();
+  [...raw].sort((a,b)=>String(a.at||"").localeCompare(String(b.at||""))).forEach(x=>{const k=base(x),j=jour(x);let G=groupes.get(k);if(!G)groupes.set(k,G=[]);
+   let g=G.find(y=>Math.abs(y.j-j)<=1);if(!g)G.push(g={j,sim:null,bot:new Map()});
+   if(x.is_ev){const l=Number(x.line)||0;if(!g.bot.has(l))g.bot.set(l,x);}else if(!g.sim)g.sim=x;});
+  raw=[];groupes.forEach(G=>G.forEach(g=>{if(g.bot.size)raw.push(...g.bot.values());else raw.push(g.sim);}));}
  raw.forEach(x=>{(byDay[x.day||""]=byDay[x.day||""]||[]).push(x);});
  const _rk=(p,m,ou,d)=>cutNorm(p)+"|"+String(m||"").replace(/\D/g,"")+"|"+String(ou||"").toLowerCase()+"|"+d;
  // +BET : tu as pris ce joueur·map·côté dans Mes Paris → Under : toutes les lignes ≤ ta ligne · Over : toutes les lignes ≥ ta ligne
@@ -7552,7 +7559,7 @@ function PlayerSheet({name,player,bets,teamLogos,allPlayers={},activeTourneys={}
 
  const Spark=()=>{
   if(pts.length<2)return null;
-  const W=300,H=56,min=Math.min(0,...pts),max=Math.max(0,...pts),rg=max-min||1;
+  const W=300,H=56,min=_minDe(pts,0),max=_maxDe(pts,0),rg=max-min||1;
   const x=i=>i/(pts.length-1)*W,y=v=>H-4-(v-min)/rg*(H-8);
   const d="M"+pts.map((v,i)=>x(i).toFixed(1)+","+y(v).toFixed(1)).join(" L");
   const col=pts[pts.length-1]>=0?"#22C55E":"#EF4444";
@@ -9763,7 +9770,8 @@ try{localStorage.removeItem("v7_bets");localStorage.removeItem("v7_overrides");}
  const bkStart=curBk&&curBk.start>0?curBk.start:bankroll;
  const progression=useMemo(()=>bkStart>0?(totalProfit/bkStart)*100:0,[totalProfit,bkStart]);
  // Compound bankroll system: tier = floor(liveBK/2500)*2500 (min 5000), 1u = 1% of tier 
- const pendingCount=useMemo(()=>betsForDisplay.filter(b=>b.status==="pending").length,[betsForDisplay]);
+ // pastille de l'onglet Mes Paris : toujours tes vrais paris, même quand Stats affiche la Simulation
+ const pendingCount=useMemo(()=>seasonBets.filter(b=>b.status==="pending").length,[seasonBets]);
  const settledCount=useMemo(()=>betsForDisplay.filter(b=>b.status!=="pending").length,[betsForDisplay]);
  const liveBankroll=useMemo(()=>bankroll+totalProfit,[bankroll,totalProfit]);
  useEffect(()=>{if(manualTier&&(bkrolls||[]).some(x=>x.start>0))setManualTier(null);},[manualTier,bkrolls]);
