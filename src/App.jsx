@@ -379,6 +379,101 @@ function definir_TEAM_EQ(v) {
   return v;
 }
 
+// run/src/logique/joueurs.js
+var bas = (n) => String(n || "").toLowerCase().trim();
+function cleJoueur(liste, p) {
+  const b = bas(p && p.name), g = GNORM(p && p.game);
+  if (!b) return b;
+  if (p.id != null) {
+    const k = Object.keys(liste).find((x) => liste[x] && liste[x].id === p.id);
+    if (k && k.split("|")[0] === b) return k;
+  }
+  const libre = (k) => {
+    const x = liste[k];
+    return !x || GNORM(x.game) === g && (x.id == null || p.id == null);
+  };
+  return libre(b) ? b : libre(b + "|" + g) ? b + "|" + g : b + "|" + g + "|" + p.id;
+}
+function retirerJoueur(liste, p) {
+  const n = { ...liste };
+  if (p && p.id != null) {
+    Object.keys(n).forEach((k2) => {
+      if (n[k2] && n[k2].id === p.id) delete n[k2];
+    });
+    return n;
+  }
+  const k = cleJoueur(n, p || {});
+  if (n[k] && (!p.game || GNORM(n[k].game) === GNORM(p.game))) delete n[k];
+  return n;
+}
+function poserJoueur(liste, p) {
+  const n = { ...liste };
+  let av = null;
+  if (p.id != null) {
+    const k2 = Object.keys(n).find((x) => n[x] && n[x].id === p.id);
+    if (k2) {
+      av = n[k2];
+      if (k2.split("|")[0] !== bas(p.name)) delete n[k2];
+    }
+  }
+  const k = cleJoueur(n, p);
+  n[k] = { ...n[k] || av || {}, ...p };
+  return n;
+}
+var _idx = /* @__PURE__ */ new WeakMap();
+var index = (liste) => {
+  let m = _idx.get(liste);
+  if (!m) {
+    m = /* @__PURE__ */ new Map();
+    Object.values(liste).forEach((p) => {
+      if (!p || !p.name) return;
+      const k = cutNorm(p.name) + "|" + GNORM(p.game);
+      const a = m.get(k);
+      if (a) a.push(p);
+      else m.set(k, [p]);
+    });
+    m.noms = /* @__PURE__ */ new Map();
+    m.forEach((a, k) => {
+      if (a.length > 1) {
+        const n = k.slice(0, k.lastIndexOf("|"));
+        m.noms.set(n, (m.noms.get(n) || []).concat(a));
+      }
+    });
+    _idx.set(liste, m);
+  }
+  return m;
+};
+function homonymes(liste, nom, jeu) {
+  if (!liste || !nom) return [];
+  const m = index(liste);
+  if (!m.noms.size) return [];
+  const n = cutNorm(nom);
+  return jeu ? (m.get(n + "|" + GNORM(jeu)) || []).length > 1 ? m.get(n + "|" + GNORM(jeu)) : [] : m.noms.get(n) || [];
+}
+function lireNom(liste, nom) {
+  const x = /^(.+?) \((.+)\)$/.exec(String(nom || ""));
+  if (x && homonymes(liste, x[1]).length) return [x[1], x[2]];
+  return [nom, null];
+}
+function parClub(liste, nom, jeu, club) {
+  const [n, c] = lireNom(liste, nom);
+  const H = homonymes(liste, n, jeu);
+  if (!H.length) return null;
+  const t = c || club;
+  if (t === "FA") return H.find((p) => !p.team) || H[0];
+  return t && t !== "?" && H.find((p) => p.team && teamKey(p.team) === teamKey(t)) || H.find((p) => p === liste[bas(n)]) || H[0];
+}
+function nomUnique(liste, nom, jeu, club) {
+  const p = parClub(liste, nom, jeu, club);
+  return p ? p.name + " (" + (p.team || "FA") + ")" : nom;
+}
+function pariDe(liste, b, p) {
+  if (!b || !p || bas(b.player) !== bas(p.name)) return false;
+  if (p.game && b.game && GNORM(p.game) !== GNORM(b.game)) return false;
+  const x = parClub(liste, p.name, p.game, b.team);
+  return !x || (p.id != null ? x.id === p.id : teamKey(x.team || "") === teamKey(p.team || ""));
+}
+
 // run/src/donnees/supabase.js
 var EMPTY_FORM = { player: "", overUnder: "Under", description: "", odds: "", stake: "", bookmaker: "", status: "pending", autoInfo: null, datetime: "", isHeadshot: false, mapTag: "Map 1", isLive: false, mapLocked: false, ppMapType: "", ppDescription: "", calcBkLine: "", calcPPLine: "", calcMapType: "Map 1+2", calcOU: "Over" };
 var EMPTY_MAP_ROW = { odds: "", stake: "", status: "pending", enabled: true };
@@ -1080,21 +1175,20 @@ async function supaUpsertPlayer(data) {
       );
       return Array.isArray(rows) ? rows[0] : rows;
     } catch (e) {
-      if (e.message.includes("23505")) {
-        await fetch(
-          SUPA_URL + `/rest/v1/players?name=eq.${encodeURIComponent(name)}&game=eq.${encodeURIComponent(game)}&id=neq.${encodeURIComponent(data.id)}`,
-          { method: "DELETE", headers: { "apikey": SUPA_KEY, "Authorization": "Bearer " + SUPA_KEY } }
-        ).catch(() => {
-        });
-        const rows = await _playerFetch(
-          `players?id=eq.${encodeURIComponent(data.id)}`,
-          { method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify(payload) }
-        );
-        return Array.isArray(rows) ? rows[0] : rows;
-      }
+      if (e.message.includes("23505")) throw new Error("Ce pseudo existe déjà : lance lol_rosters_2027.sql dans Supabase pour autoriser deux joueurs du même pseudo");
       throw e;
     }
   } else {
+    const deja = await _playerFetch(`players?select=id,team&name=ilike.${encodeURIComponent(name.replace(/[%_*]/g, ""))}&game=eq.${encodeURIComponent(game)}`).catch(() => null);
+    const pareil = (deja || []).find((x) => !payload.team || !x.team || x.team.toLowerCase() === payload.team.toLowerCase());
+    if (pareil) {
+      const corps = {};
+      Object.keys(payload).forEach((k) => {
+        if (payload[k]) corps[k] = payload[k];
+      });
+      const rows = await _playerFetch(`players?id=eq.${encodeURIComponent(pareil.id)}`, { method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify(corps) });
+      return Array.isArray(rows) ? rows[0] : rows;
+    }
     try {
       let rows;
       try {
@@ -1460,19 +1554,19 @@ function LinesBlock({ game, bets = [], allPlayers = {}, onPlayer }) {
       return isNaN(pp) ? null : (b.overUnder || "") + " PP " + pp.toFixed(1) + (b.ppMapType && b.ppMapType !== "Map 3" ? " (" + b.ppMapType + ")" : "");
     }).sort((p, q) => q[1].n - p[1].n).slice(0, 12);
     const maps = grp((b) => b.mapTag).sort((p, q) => String(p[0]).localeCompare(String(q[0])));
-    const pl = grp((b) => (b.player || "").trim().toLowerCase()).sort((p, q) => q[1].profit - p[1].profit);
+    const pl = grp((b) => nomPari(b).trim().toLowerCase()).sort((p, q) => q[1].profit - p[1].profit);
     const bks = grp((b) => b.bookmaker).sort((p, q) => q[1].profit - p[1].profit);
     const roles = grp((b) => {
-      const P = bpl(allPlayers, b.player, b.game);
+      const P = bpl(allPlayers, b.player, b.game, b.team);
       return b.role || P && P.role || null;
     }).sort((p, q) => q[1].profit - p[1].profit);
     const last = [...L2].sort((p, q) => String(q.datetime || "").localeCompare(String(p.datetime || ""))).slice(0, 8);
     const av = (n) => {
-      const P = allPlayers[n];
+      const P = plOf(n);
       const src = getAvatarSrc(P);
       return <span style={{ width: 20, height: 20, borderRadius: 10, overflow: "hidden", background: "#1f2937", flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: "#9ca3af" }}>{src ? <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} /> : (n || "?")[0].toUpperCase()}</span>;
     };
-    return <div style={{ padding: "4px 14px 16px", background: "rgba(124,58,237,.05)", borderTop: "1px solid rgba(167,139,250,.2)" }}><div style={{ display: "flex", gap: 6, marginTop: 10 }}><Chip l="BILAN" v={a.won + "-" + a.l} /><Chip l="WR" v={Math.round(a.wr) + "%"} c={a.wr >= 55 ? "#22C55E" : a.wr < 45 ? "#EF4444" : null} /><Chip l="ROI" v={pct(a.roi)} c={col(a.roi)} /><Chip l="PROFIT" v={fmtM(a.profit)} c={col(a.profit)} /></div><div style={{ display: "flex", gap: 6, marginTop: 6 }}><Chip l="COTE MOY." v={a.avgOdds.toFixed(2)} /><Chip l="MISÉ" v={Math.round(a.staked).toLocaleString("fr-CA") + " " + CUR} /><Chip l="MISE MOY." v={Math.round(a.staked / (a.n || 1)) + " " + CUR} /></div>{ou.length > 0 && <><Sub t="OVER / UNDER" /><Mini rows={ou.map(([k2, q]) => [k2, q, <span style={{ color: k2 === "Over" ? "#22C55E" : "#60A5FA", fontWeight: 900 }}>{k2 === "Over" ? "↑" : "↓"}</span>])} /></>}{cuts2.length > 0 && <><Sub t="CUTS PRIZEPICKS (ÉCART PP − LIGNE)" /><Mini rows={cuts2.map(([k2, q]) => [k2, q])} /></>}{ppl.length > 0 && <><Sub t="LIGNES PRIZEPICKS JOUÉES" /><Mini rows={ppl.map(([k2, q]) => [k2, q])} /></>}{maps.length > 1 && <><Sub t="PAR MAP" /><Mini rows={maps.map(([k2, q]) => [k2, q])} /></>}{roles.length > 1 && <><Sub t="PAR POSITION" /><Mini rows={roles.map(([k2, q]) => [k2, q])} /></>}{pl.length > 0 && <><Sub t={"MEILLEURS JOUEURS" + (pl.length > 5 ? " · TOP 5" : "")} /><Mini rows={pl.slice(0, 5).map(([k2, q]) => [k2, q, av(k2)])} />{pl.length > 5 && <><Sub t="PIRES JOUEURS" /><Mini rows={pl.slice(-3).reverse().map(([k2, q]) => [k2, q, av(k2)])} /></>}</>}{bks.length > 1 && <><Sub t="PAR BOOKMAKER" /><Mini rows={bks.map(([k2, q]) => [k2, q])} /></>}<Sub t="DERNIERS PARIS" /><div style={{ border: "1px solid rgba(255,255,255,.06)", borderRadius: 11, overflow: "hidden" }}>{last.map((b, i) => <div key={b.id || i} onClick={() => onPlayer && onPlayer(b.player)} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderTop: i ? "1px solid rgba(255,255,255,.05)" : "none", borderLeft: "3px solid " + (b.status === "won" ? "#22C55E" : "#EF4444"), fontSize: 12.5, cursor: "pointer" }}>{av((b.player || "").toLowerCase().trim())}<b style={{ color: "#f3f4f6", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.player} <span style={{ color: "#6b7280", fontWeight: 600 }}>{b.overUnder} {b.mapTag || ""}</span></b><span style={{ color: "#9ca3af" }}>{String(b.datetime || "").slice(5, 10).split("-").reverse().join("/")}</span><b style={{ color: col(b.profit || 0), minWidth: 56, textAlign: "right" }}>{fmtM(b.profit)}</b></div>)}</div></div>;
+    return <div style={{ padding: "4px 14px 16px", background: "rgba(124,58,237,.05)", borderTop: "1px solid rgba(167,139,250,.2)" }}><div style={{ display: "flex", gap: 6, marginTop: 10 }}><Chip l="BILAN" v={a.won + "-" + a.l} /><Chip l="WR" v={Math.round(a.wr) + "%"} c={a.wr >= 55 ? "#22C55E" : a.wr < 45 ? "#EF4444" : null} /><Chip l="ROI" v={pct(a.roi)} c={col(a.roi)} /><Chip l="PROFIT" v={fmtM(a.profit)} c={col(a.profit)} /></div><div style={{ display: "flex", gap: 6, marginTop: 6 }}><Chip l="COTE MOY." v={a.avgOdds.toFixed(2)} /><Chip l="MISÉ" v={Math.round(a.staked).toLocaleString("fr-CA") + " " + CUR} /><Chip l="MISE MOY." v={Math.round(a.staked / (a.n || 1)) + " " + CUR} /></div>{ou.length > 0 && <><Sub t="OVER / UNDER" /><Mini rows={ou.map(([k2, q]) => [k2, q, <span style={{ color: k2 === "Over" ? "#22C55E" : "#60A5FA", fontWeight: 900 }}>{k2 === "Over" ? "↑" : "↓"}</span>])} /></>}{cuts2.length > 0 && <><Sub t="CUTS PRIZEPICKS (ÉCART PP − LIGNE)" /><Mini rows={cuts2.map(([k2, q]) => [k2, q])} /></>}{ppl.length > 0 && <><Sub t="LIGNES PRIZEPICKS JOUÉES" /><Mini rows={ppl.map(([k2, q]) => [k2, q])} /></>}{maps.length > 1 && <><Sub t="PAR MAP" /><Mini rows={maps.map(([k2, q]) => [k2, q])} /></>}{roles.length > 1 && <><Sub t="PAR POSITION" /><Mini rows={roles.map(([k2, q]) => [k2, q])} /></>}{pl.length > 0 && <><Sub t={"MEILLEURS JOUEURS" + (pl.length > 5 ? " · TOP 5" : "")} /><Mini rows={pl.slice(0, 5).map(([k2, q]) => [k2, q, av(k2)])} />{pl.length > 5 && <><Sub t="PIRES JOUEURS" /><Mini rows={pl.slice(-3).reverse().map(([k2, q]) => [k2, q, av(k2)])} /></>}</>}{bks.length > 1 && <><Sub t="PAR BOOKMAKER" /><Mini rows={bks.map(([k2, q]) => [k2, q])} /></>}<Sub t="DERNIERS PARIS" /><div style={{ border: "1px solid rgba(255,255,255,.06)", borderRadius: 11, overflow: "hidden" }}>{last.map((b, i) => <div key={b.id || i} onClick={() => onPlayer && onPlayer(b.player)} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderTop: i ? "1px solid rgba(255,255,255,.05)" : "none", borderLeft: "3px solid " + (b.status === "won" ? "#22C55E" : "#EF4444"), fontSize: 12.5, cursor: "pointer" }}>{av(nomPari(b).toLowerCase().trim())}<b style={{ color: "#f3f4f6", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.player} <span style={{ color: "#6b7280", fontWeight: 600 }}>{b.overUnder} {b.mapTag || ""}</span></b><span style={{ color: "#9ca3af" }}>{String(b.datetime || "").slice(5, 10).split("-").reverse().join("/")}</span><b style={{ color: col(b.profit || 0), minWidth: 56, textAlign: "right" }}>{fmtM(b.profit)}</b></div>)}</div></div>;
   };
   return <><JSec t="Lignes" right={game === "CS2" && hasHS ? <div style={{ display: "flex", background: "#070b16", border: "1px solid rgba(255,255,255,.08)", borderRadius: 9, padding: 2 }}>{[["K", "Kills"], ["HS", "Headshots"]].map(([v, l]) => <button key={v} onClick={() => {
     setKind(v);
@@ -1484,7 +1578,7 @@ function effectiveTournament(b, allPlayers) {
   if (b.game === "LoL" || b.game === "Valorant") {
     if (b.league) return b.league;
     if (allPlayers && b.player) {
-      var pi = bpl(allPlayers, b.player, b.game);
+      var pi = bpl(allPlayers, b.player, b.game, b.team);
       if (pi && pi.league) return pi.league;
     }
   }
@@ -1869,7 +1963,7 @@ function openClubSheet(team, game) {
 }
 function clubOfBet(b, allPlayers) {
   if (b.team && b.team !== "?") return b.team;
-  const p = bpl(allPlayers, b.player, b.game);
+  const p = bpl(allPlayers, b.player, b.game, b.team);
   return p && p.team ? p.team : null;
 }
 var _clubLogoIdx = /* @__PURE__ */ new WeakMap();
@@ -1933,7 +2027,7 @@ function tourOfBet(b, allPlayers) {
   if (!t && (b.game === "LoL" || b.game === "Valorant")) {
     t = b.league;
     if (!t && allPlayers) {
-      const p = bpl(allPlayers, b.player, b.game);
+      const p = bpl(allPlayers, b.player, b.game, b.team);
       if (p && p.league) t = p.league;
     }
   }
@@ -2108,7 +2202,11 @@ function useAssets() {
   }, []);
   return v;
 }
-function bpl(AP, name, game) {
+function bpl(AP, name, game, team) {
+  if (AP) {
+    const h = parClub(AP, name, game, team);
+    if (h) return h;
+  }
   const k = String(name || "").toLowerCase().trim();
   if (!k || !AP) return void 0;
   const p = AP[k];
@@ -2117,8 +2215,12 @@ function bpl(AP, name, game) {
   const rk = Object.keys(AP).find((x) => x.toLowerCase() === t);
   return rk ? AP[rk] : p;
 }
-function plOf(name, game) {
+function plOf(name, game, team) {
   if (!name) return null;
+  {
+    const h = parClub(ASSETS.pl, name, game, team);
+    if (h) return h;
+  }
   const k = String(name).toLowerCase().trim();
   const g = game ? GNORM(game) : "";
   const p = ASSETS.pl[k];
@@ -2126,8 +2228,9 @@ function plOf(name, game) {
   const c = cutNorm(name);
   return g && ASSETS.cut.get(c + "|" + g) || ASSETS.cut.get(c) || p || null;
 }
-function photoOf(name, game) {
-  const p = plOf(name, game);
+var nomPari = (b) => nomUnique(ASSETS.pl, b.player || "", b.game, b.team);
+function photoOf(name, game, team) {
+  const p = plOf(name, game, team);
   return p ? getAvatarSrc(p) : null;
 }
 function teamLogoOf(team, game) {
@@ -2153,9 +2256,9 @@ function teamLogoOf(team, game) {
   ASSETS.lc.set(k, u);
   return u;
 }
-var Avatar = memo2(function Avatar2({ name, game, src, size = 40, badge = true, radius = "50%", ring, bgLogo }) {
+var Avatar = memo2(function Avatar2({ name, game, team, src, size = 40, badge = true, radius = "50%", ring, bgLogo }) {
   useAssets();
-  const u = src || photoOf(name, game);
+  const u = src || photoOf(name, game, team);
   const [bad, setBad] = useState(false);
   useEffect2(() => {
     setBad(false);
@@ -2289,7 +2392,8 @@ var TOUR_ALIAS = (() => {
     return {};
   }
 })();
-function openPlayerSheet(name) {
+function openPlayerSheet(name, p) {
+  if (p) name = nomUnique(ASSETS.pl, p.name || name, p.game, p.team || "FA");
   try {
     window.dispatchEvent(new CustomEvent("emeieks-open-player", { detail: name }));
   } catch (e) {
@@ -2344,7 +2448,8 @@ function useLogoColor(src, fallback) {
   }, [src, fallback]);
   return c;
 }
-function openPlayerEditor(name) {
+function openPlayerEditor(name, p) {
+  if (p) name = { name: nomUnique(ASSETS.pl, p.name, p.game, p.team || "FA"), game: p.game };
   try {
     window.dispatchEvent(new CustomEvent("emeieks-edit-player", { detail: name }));
   } catch (e) {
@@ -3981,7 +4086,7 @@ var PlayerAC = forwardRef(function PlayerAC2({ value, onChange, allPlayers, onCo
       style={{ display: "flex", alignItems: "center", gap: 9, padding: "9px 13px", cursor: "pointer", borderBottom: "1px solid #1F2937", background: isSelected ? "rgba(124,58,237,0.08)" : "transparent" }}
       onMouseEnter={(e) => e.currentTarget.style.background = "rgba(124,58,237,0.1)"}
       onMouseLeave={(e) => e.currentTarget.style.background = isSelected ? "rgba(124,58,237,0.08)" : "transparent"}
-    ><Avatar name={p.name || key} game={p.game} size={32} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}><span style={{ fontWeight: 750, fontSize: 14, color: "#E5E7EB", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{capName(p.name || key)}</span><PosIcon role={p.role} game={p.game} size={14} /></div><div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 2, minWidth: 0, fontSize: 11.5, color: "#9CA3AF", whiteSpace: "nowrap" }}>{p.team ? <><TeamLogo team={p.team} game={p.game} size={15} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", color: "#cbd5e1", fontWeight: 600 }}>{p.team}</span></> : <span style={{ color: "#6B7280" }}>Agent libre</span>}{p.league && tourLogoSrc(p.league) && <span title={p.league} style={{ display: "inline-flex", alignItems: "center", flexShrink: 0, marginLeft: 2 }}><LeagueLogo league={p.league} size={15} /></span>}</div></div>{(() => {
+    ><Avatar name={p.name || key} game={p.game} team={p.team || "FA"} size={32} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}><span style={{ fontWeight: 750, fontSize: 14, color: "#E5E7EB", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{capName(p.name || key)}</span><PosIcon role={p.role} game={p.game} size={14} /></div><div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 2, minWidth: 0, fontSize: 11.5, color: "#9CA3AF", whiteSpace: "nowrap" }}>{p.team ? <><TeamLogo team={p.team} game={p.game} size={15} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", color: "#cbd5e1", fontWeight: 600 }}>{p.team}</span></> : <span style={{ color: "#6B7280" }}>Agent libre</span>}{p.league && tourLogoSrc(p.league) && <span title={p.league} style={{ display: "inline-flex", alignItems: "center", flexShrink: 0, marginLeft: 2 }}><LeagueLogo league={p.league} size={15} /></span>}</div></div>{(() => {
       const t = activeTourneys[p.game];
       const hasTourney = t && (!t.end || new Date(t.end) >= /* @__PURE__ */ new Date());
       return <div style={{ display: "flex", gap: 4, alignItems: "center" }}>{freq > 0 && <span style={{ fontSize: 11.5, fontWeight: 800, color: "#c4b5fd", background: "rgba(124,58,237,.12)", border: "1px solid rgba(124,58,237,.25)", padding: "2px 7px", borderRadius: 6, fontVariantNumeric: "tabular-nums" }}>{freq}p</span>}{isSelected && <span style={{ color: "#22C55E", fontSize: 14, fontWeight: 700, marginLeft: 2 }}><Ic n="check" s={13} /></span>}</div>;
@@ -4295,7 +4400,7 @@ var SelSheet = ({ title, onClose: close, children, footer }) => <div onClick={(e
 var PlayerCard = memo5(function PlayerCard2({ p, bets, teamLogos, allPlayers, showToast, onEdit, onClose, onDelete, onFA, editMode: editModeProp, editP, editPForm, setEditPForm, editPPhotoUrl, setEditPPhotoUrl, editPSaving, savePlayer, closeEdit, inputStyle, accent }) {
   const [editMode, setEditMode] = useState6(editModeProp || false);
   const playerBets = bets.filter(
-    (b) => b.player && b.player.toLowerCase().trim() === (p.name || "").toLowerCase().trim() && (b.status === "won" || b.status === "lost")
+    (b) => pariDe(allPlayers || {}, b, p) && (b.status === "won" || b.status === "lost")
   );
   const total = playerBets.length;
   const won = playerBets.filter((b) => b.status === "won").length;
@@ -4539,7 +4644,7 @@ function SelectionModal({ bets, scopeIds = null, scopeLabel = "", onClose, setBe
         const tOf = function(b) {
           if (b.tournament) return b.tournament;
           if (b.league) return b.league;
-          const pl = bpl(allPlayers, b.player, b.game);
+          const pl = bpl(allPlayers, b.player, b.game, b.team);
           return pl && pl.league || "";
         };
         if (searchTournament === "__NONE__") filtered = filtered.filter(function(b) {
@@ -4803,7 +4908,7 @@ function SelectionModal({ bets, scopeIds = null, scopeLabel = "", onClose, setBe
   ><SelSec t="Résultat"><div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{[["won", "Gagné"], ["lost", "Perdu"], ["pending", "En cours"], ["void", "Remboursé"]].map(([k, l]) => chip(searchStatus === k, l, () => setSearchStatus(searchStatus === k ? "" : k)))}</div></SelSec><SelSec t="Type"><div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{chip(searchLive, "Live", () => setSearchLive((v) => !v), <span style={{ width: 8, height: 8, borderRadius: 4, background: "#fb7185" }} />)}{chip(searchHasPP, "PP Edge", () => setSearchHasPP((v) => !v), <img src={_B64_PP_LOGO_B64} alt="" style={{ width: 15, height: 15, objectFit: "contain" }} />)}{chip(searchHeadshot, "Headshot", () => setSearchHeadshot((v) => !v), <img src={HEADSHOT_LOGO_B64} alt="" style={{ width: 15, height: 15, objectFit: "contain", filter: "brightness(0) invert(1)" }} />)}</div></SelSec><SelSec t="Map"><div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{["Map 1", "Map 2", "Map 3", "Map 4", "Map 5"].map((m) => chip(searchMap === m, m, () => setSearchMap(searchMap === m ? "" : m)))}</div></SelSec>{bookmakers.length > 0 && <SelSec t="Bookmaker"><div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{bookmakers.filter((bk) => !(hiddenBKs instanceof Set ? hiddenBKs.has(bk) : false)).map((bk) => {
     const logo = BK_LOGOS2[bk] || bkPhotos[bk] || null;
     return chip(searchBK === bk, logo ? "" : bk, () => setSearchBK(searchBK === bk ? "" : bk), logo ? <img src={logo} alt={bk} style={{ width: 24, height: 24, borderRadius: 6, objectFit: "cover" }} /> : null);
-  })}</div></SelSec>}<SelSec t="Tournoi"><div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{chip(searchTournament === "__NONE__", "Sans tournoi", () => setSearchTournament(searchTournament === "__NONE__" ? "" : "__NONE__"))}{[...new Set(bets.map((b) => b.tournament || b.league || (bpl(allPlayers, b.player, b.game) || {}).league).filter(Boolean))].sort().map((t) => chip(searchTournament === t, t, () => setSearchTournament(searchTournament === t ? "" : t)))}</div></SelSec><SelSec t="Date"><input type="date" value={searchDate} onChange={(e) => setSearchDate(e.target.value)} style={{ width: "100%", boxSizing: "border-box", height: 46, background: CARD, border: "1px solid " + LINE, borderRadius: 12, padding: "0 14px", color: "#e5e7eb", fontSize: 15, colorScheme: "dark" }} /></SelSec></SelSheet>}{
+  })}</div></SelSec>}<SelSec t="Tournoi"><div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{chip(searchTournament === "__NONE__", "Sans tournoi", () => setSearchTournament(searchTournament === "__NONE__" ? "" : "__NONE__"))}{[...new Set(bets.map((b) => b.tournament || b.league || (bpl(allPlayers, b.player, b.game, b.team) || {}).league).filter(Boolean))].sort().map((t) => chip(searchTournament === t, t, () => setSearchTournament(searchTournament === t ? "" : t)))}</div></SelSec><SelSec t="Date"><input type="date" value={searchDate} onChange={(e) => setSearchDate(e.target.value)} style={{ width: "100%", boxSizing: "border-box", height: 46, background: CARD, border: "1px solid " + LINE, borderRadius: 12, padding: "0 14px", color: "#e5e7eb", fontSize: 15, colorScheme: "dark" }} /></SelSec></SelSheet>}{
     /* Feuille : modifier la sélection */
   }{editOpen && <SelSheet
     title={"Modifier " + selected.size + " pari" + (selected.size > 1 ? "s" : "")}
@@ -6066,7 +6171,12 @@ function ResultsEntry({ allPlayers, teamLogos, bets = [], setBets, tours = {} })
     return /\//.test(nm) || /\b(props?\s*\d|winner|outright)\b/i.test(t);
   };
   const myDay = useMemo4(() => (bets || []).filter((b) => toDateKey(b.datetime) === day), [bets, day]);
-  const joue = (m, b) => GNORM(m.game) === GNORM(b.game) && !!(m.players[cutNorm(b.player)] || m.players[aliasOf(b.player)]);
+  const joue = (m, b) => {
+    const h = homonymes(allPlayers, b.player, b.game);
+    if (h.length && h.some((p) => p.team && teamKey(p.team) === teamKey(b.team || "")) && !Object.keys(m.teams).includes(teamKey(b.team))) return false;
+    return joue0(m, b);
+  };
+  const joue0 = (m, b) => GNORM(m.game) === GNORM(b.game) && !!(m.players[cutNorm(b.player)] || m.players[aliasOf(b.player)]);
   const shownM = useMemo4(() => matches.filter((m) => (m.bb !== false || m.res || myDay.some((b) => joue(m, b))) && !isFake(m)), [matches, myDay]);
   const unassigned = useMemo4(() => myDay.filter((b) => !shownM.some((m) => joue(m, b))), [myDay, shownM]);
   const now = Date.now();
@@ -6675,11 +6785,11 @@ function ResultForm({ m, allPlayers, clubs = [], tours = [], L: L2, onClose, bet
     Object.values(allPlayers || {}).forEach((p) => {
       if (p && p.name && GNORM(p.game) === GNORM(m.game)) {
         const c = cutNorm(p.name);
-        if (!mm.has(c)) mm.set(c, p);
+        if (!mm.has(c) || p.team && (same(p.team, A) || same(p.team, B)) && !(mm.get(c).team && (same(mm.get(c).team, A) || same(mm.get(c).team, B)))) mm.set(c, p);
       }
     });
     return mm;
-  }, [allPlayers, m.game]);
+  }, [allPlayers, m.game, A, B]);
   const [durs, setDurs] = useState7(() => {
     const o = {};
     for (let k = 0; k < 5; k++) {
@@ -6745,7 +6855,7 @@ function ResultForm({ m, allPlayers, clubs = [], tours = [], L: L2, onClose, bet
     if (lol) {
       const RO = ["top", "jungle", "jgl", "mid", "adc", "bot", "support", "sup"];
       const rk = (k) => {
-        const pl = Object.values(allPlayers || {}).find((p) => p && cutNorm(p.name) === k);
+        const pl = plIdxG.get(k);
         const r = String(pl && pl.role || "").toLowerCase();
         const i = RO.findIndex((x) => r.startsWith(x));
         return i < 0 ? 99 : i;
@@ -6961,7 +7071,7 @@ function ResultForm({ m, allPlayers, clubs = [], tours = [], L: L2, onClose, bet
   const setP = (i, k, f, v) => setPk((o) => ({ ...o, [i + 1 + "|" + k]: { ...o[i + 1 + "|" + k] || {}, [f]: v } }));
   const findPlG = (k, t) => {
     const P = Object.values(allPlayers || {}).filter((p2) => p2 && p2.name && GNORM(p2.game) === G);
-    let p = P.find((x) => cutNorm(x.name) === k);
+    let p = P.find((x) => cutNorm(x.name) === k && teamKey(x.team || "") === teamKey(t || "")) || P.find((x) => cutNorm(x.name) === k);
     if (p) return p;
     const al = BET_ALIAS[k];
     if (al) {
@@ -7230,7 +7340,12 @@ function ResultForm({ m, allPlayers, clubs = [], tours = [], L: L2, onClose, bet
   const d0 = (/* @__PURE__ */ new Date(m.day + "T12:00:00Z")).getTime();
   const mStart = rsTs(m.start);
   const prevDay = rsDay(new Date((/* @__PURE__ */ new Date(m.day + "T12:00:00")).getTime() - 864e5));
+  const autre = (b) => {
+    const h = b.team && b.team !== "?" && homonymes(allPlayers, b.player, m.game);
+    return !!(h && h.length && h.some((p) => p.team && teamKey(p.team) === teamKey(b.team)) && !same(b.team, A) && !same(b.team, B));
+  };
   const inMatch = (b) => {
+    if (autre(b)) return false;
     const k = aliasOf(b.player);
     if (keysT[k]) return true;
     if (Object.keys(keysT).some((x) => x.length >= 4 && (x.includes(k) || k.includes(x)) && k.length >= 4)) return true;
@@ -7701,7 +7816,7 @@ function ResultForm({ m, allPlayers, clubs = [], tours = [], L: L2, onClose, bet
       const ar = agentRole(v.c);
       return <tr key={k}><td><span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "nowrap", maxWidth: "100%", overflow: "hidden" }}>{(() => {
         const src = pl ? getAvatarSrc(pl) : null;
-        return <span role="button" tabIndex={0} title="Modifier la photo du joueur" onClick={() => pl ? openPlayerEditor(pl.name) : setPlFor({ k, n, t })} style={{ cursor: "pointer", width: 32, height: 32, borderRadius: 16, overflow: "hidden", background: "#1f2937", flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: "#9ca3af", border: "1px solid rgba(255,255,255,.08)" }}>{src ? <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} onError={(ev) => {
+        return <span role="button" tabIndex={0} title="Modifier la photo du joueur" onClick={() => pl ? openPlayerEditor(pl.name, pl) : setPlFor({ k, n, t })} style={{ cursor: "pointer", width: 32, height: 32, borderRadius: 16, overflow: "hidden", background: "#1f2937", flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: "#9ca3af", border: "1px solid rgba(255,255,255,.08)" }}>{src ? <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} onError={(ev) => {
           ev.target.style.display = "none";
         }} /> : (n || "?")[0].toUpperCase()}</span>;
       })()}<span role="button" tabIndex={0} onClick={() => setAdvFor({ i, k, n, t })} style={{ cursor: "pointer", fontSize: 14.5, fontWeight: 700, maxWidth: 118, overflow: "hidden", textOverflow: "ellipsis", textDecoration: v.adv ? "underline dotted #60A5FA" : "none", textUnderlineOffset: 3 }}>{n}</span>{G === "Dota2" && pl && v.pos && DOTA_POS(pl.role) !== "P" + v.pos && <button type="button" onClick={async () => {
@@ -8045,7 +8160,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
     const u = { ...pl, team: sp.team, role, league: lg };
     setPlayers((prev) => {
       const n = { ...prev };
-      const key = Object.keys(n).find((x) => n[x] && n[x].id === pl.id) || (pl.name || "").toLowerCase();
+      const key = cleJoueur(n, pl);
       n[key] = { ...n[key], ...u };
       return n;
     });
@@ -8061,7 +8176,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
     const k = (p.name || "").toLowerCase().trim();
     const ch = [];
     setBets((prev) => prev.map((b) => {
-      if ((b.player || "").toLowerCase().trim() === k && b.game === p.game && (!b.team || b.team === "?")) {
+      if ((b.player || "").toLowerCase().trim() === k && b.game === p.game && (!b.team || b.team === "?") && pariDe(allPlayers || players || {}, b, p)) {
         const nb = { ...b, team: p.team };
         ch.push(nb);
         return nb;
@@ -8073,7 +8188,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
       });
     }, 0);
     const today = localYMD(/* @__PURE__ */ new Date());
-    cloudDb("player_teams?player=ilike." + encodeURIComponent(p.name) + "&game=eq." + encodeURIComponent(p.game) + "&date_to=is.null", { method: "PATCH", prefer: "return=minimal", body: { date_to: today } }).then(() => newTeam ? cloudDb("player_teams", { method: "POST", prefer: "return=minimal", body: [{ player: p.name, game: p.game, team: newTeam, date_from: today }] }) : null).catch(() => {
+    cloudDb("player_teams?player=ilike." + encodeURIComponent(p.name) + "&game=eq." + encodeURIComponent(p.game) + "&team=eq." + encodeURIComponent(p.team) + "&date_to=is.null", { method: "PATCH", prefer: "return=minimal", body: { date_to: today } }).then(() => newTeam ? cloudDb("player_teams", { method: "POST", prefer: "return=minimal", body: [{ player: p.name, game: p.game, team: newTeam, date_from: today }] }) : null).catch(() => {
     });
   };
   const [tourEdit, setTourEdit] = useState8(null);
@@ -8105,7 +8220,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
       setPlayers((prev) => {
         const n = { ...prev };
         ups.forEach((u) => {
-          n[(u.name || "").toLowerCase().trim()] = { ...u };
+          n[cleJoueur(n, u)] = { ...u };
         });
         return n;
       });
@@ -8175,7 +8290,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
   const [addSearch, setAddSearch] = useState8("");
   const [teamSearchQ, setTeamSearchQ] = useState8("");
   const [teamSuggestions, setTeamSuggestions] = useState8([]);
-  const openEdit = (p) => openPlayerEditor(p.name);
+  const openEdit = (p) => openPlayerEditor(p.name, p);
   const quickTeamLogo = async (team, game) => {
     try {
       showToast("Envoi du logo…", "#A78BFA");
@@ -8201,7 +8316,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
       await fetch(SUPA_URL + "/rest/v1/players?id=eq." + encodeURIComponent(p.id), { method: "PATCH", headers: { "apikey": SUPA_KEY, "Authorization": "Bearer " + SUPA_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ photo_url: url, avatar_url: url }) });
       setPlayers((prev) => {
         const n = { ...prev };
-        const k = (p.name || "").toLowerCase().trim();
+        const k = cleJoueur(n, p);
         if (n[k]) n[k] = { ...n[k], photo_url: url, avatar_url: url };
         return n;
       });
@@ -8222,9 +8337,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
     try {
       if (p.id) await supaDeletePlayer(p.id);
       setPlayers((prev) => {
-        const n = { ...prev };
-        delete n[(p.name || "").toLowerCase().trim()];
-        return n;
+        return retirerJoueur(prev, p);
       });
       showToast(p.name + " supprimé", "#EF4444");
       if (editP && editP.id === p.id) closeEdit();
@@ -8239,9 +8352,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
         if (p.id) await supaDeletePlayer(p.id);
       }
       setPlayers((prev) => {
-        const n = { ...prev };
-        tPlayers.forEach((p) => delete n[p.name.toLowerCase().trim()]);
-        return n;
+        return tPlayers.reduce(retirerJoueur, prev);
       });
       if (setCustomClubs) setCustomClubs((prev) => {
         const cl = (prev || {})[game] || [];
@@ -8275,7 +8386,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
       const data = { ...editP, ...editPForm, photo_url: editPPhotoUrl || editP.photo_url || null, avatar_url: editPPhotoUrl || editP.avatar_url || null };
       const freshKey = (editPForm.name || editP.name || "").toLowerCase().trim();
       const freshGame = editPForm.game || editP.game || "LoL";
-      const fresh = Object.values(players).find((p) => (p.name || "").toLowerCase().trim() === freshKey && p.game === freshGame && p.id);
+      const fresh = editP.id ? null : Object.values(players).find((p) => (p.name || "").toLowerCase().trim() === freshKey && p.game === freshGame && p.id);
       if (fresh) data.id = fresh.id;
       const _rawUrl = (data.photo_url || "").replace("__FAILED__", "");
       if (_rawUrl && _rawUrl.startsWith("http") && !_rawUrl.includes("/storage/v1/object/public/")) {
@@ -8298,16 +8409,11 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
       const oldName = editP.name || "";
       const newName = editPForm.name || editP.name || "";
       setPlayers((prev) => {
-        const key = newName.toLowerCase().trim();
-        const n = { ...prev };
-        const oldKey = oldName.toLowerCase().trim();
-        if (oldKey !== key) delete n[oldKey];
-        n[key] = { ...data, id: editP.id };
-        return n;
+        return poserJoueur(prev, { ...data, id: data.id || editP.id });
       });
       if (oldName && newName && oldName.toLowerCase().trim() !== newName.toLowerCase().trim()) {
         setBets((prev) => {
-          const updated = prev.map((b) => b.player === oldName ? { ...b, player: newName, updatedAt: Date.now() } : b);
+          const updated = prev.map((b) => b.player === oldName && pariDe(players, b, editP) ? { ...b, player: newName, updatedAt: Date.now() } : b);
           const changed = updated.filter((b) => b.player === newName && prev.find((p) => p.id === b.id && p.player === oldName));
           if (changed.length > 0) setTimeout(() => supaPushBets2(changed).catch(() => {
           }), 0);
@@ -8388,19 +8494,19 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
   }{(() => {
     const dups = {};
     Object.values(players).forEach((p) => {
-      const k = (p.name || "").toLowerCase().trim() + "__" + (p.game || "");
+      const k = (p.name || "").toLowerCase().trim() + "__" + (p.game || "") + "__" + teamKey(p.team || "");
       if (!dups[k]) dups[k] = [];
       dups[k].push(p);
     });
     const dupCount = Object.values(dups).filter((arr) => arr.length > 1).length;
     if (dupCount === 0) return null;
-    return <div style={{ background: "rgba(239,68,68,.08)", border: "1px solid rgba(239,68,68,.2)", borderRadius: 8, padding: "8px 12px", marginBottom: 10, display: "flex", alignItems: "center", gap: 10 }}><span style={{ fontSize: 11, color: "#EF4444", flex: 1 }}><Ic n="warn" s={12} /> {dupCount} club(s) en double détectés — certains joueurs ne peuvent pas être déplacés</span><button
+    return <div style={{ background: "rgba(239,68,68,.08)", border: "1px solid rgba(239,68,68,.2)", borderRadius: 8, padding: "8px 12px", marginBottom: 10, display: "flex", alignItems: "center", gap: 10 }}><span style={{ fontSize: 11, color: "#EF4444", flex: 1 }}><Ic n="warn" s={12} /> {dupCount} joueur(s) en double dans le même club</span><button
       onClick={async () => {
         showToast("Fusion en cours...", "#F59E0B");
         let fixed = 0;
         const byKey = {};
         Object.values(players).forEach((p) => {
-          const k = (p.name || "").toLowerCase().trim() + "__" + (p.game || "");
+          const k = (p.name || "").toLowerCase().trim() + "__" + (p.game || "") + "__" + teamKey(p.team || "");
           if (!byKey[k]) byKey[k] = [];
           byKey[k].push(p);
         });
@@ -8418,8 +8524,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
           }
           setPlayers((prev) => {
             const n = { ...prev };
-            toDelete.forEach((p) => delete n[(p.name || "").toLowerCase().trim()]);
-            return n;
+            return toDelete.reduce(retirerJoueur, n);
           });
         }
         showToast(fixed + " doublon(s) supprimé(s) ✓", "#22C55E");
@@ -8461,7 +8566,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
       if (k) nb[k] = (nb[k] || 0) + 1;
     });
     return L2.map((p) => {
-      const full = players[(p.name || "").toLowerCase().trim()] || p;
+      const full = players[cleJoueur(players, p)] || p;
       const ph = full.photo_url || full.avatar_url || null;
       const lg = p.team ? clubLogo(p.team, p.game, teamLogos, players) : null;
       const n = nb[(p.name || "").toLowerCase().trim()] || 0;
@@ -8569,9 +8674,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
           const u = { ...p2, team: "" };
           await supaUpsertPlayer(u);
           setPlayers((prev) => {
-            const n = { ...prev };
-            n[(p2.name || "").toLowerCase().trim()] = { ...u, id: p2.id };
-            return n;
+            return poserJoueur(prev, { ...u, id: p2.id });
           });
           showToast(p2.name + " → FA", "#F59E0B");
           closeEdit();
@@ -8667,9 +8770,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
             const updated = { ...p, team, league };
             await supaUpsertPlayer(updated);
             setPlayers((prev) => {
-              const n = { ...prev };
-              n[(p.name || "").toLowerCase().trim()] = { ...updated, id: p.id };
-              return n;
+              return poserJoueur(prev, { ...updated, id: p.id });
             });
             showToast(p.name + " → " + team, "#22C55E");
           }} style={{ padding: "4px 10px", background: "rgba(34,197,94,.15)", border: "1px solid rgba(34,197,94,.3)", borderRadius: 6, color: "#22C55E", fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "Inter,sans-serif", flexShrink: 0 }}>
@@ -8746,7 +8847,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
               const u = { ...p, role: on ? "" : ro };
               setPlayers((prev) => {
                 const n = { ...prev };
-                const key2 = Object.keys(n).find((x) => n[x] && n[x].id === p.id) || (p.name || "").toLowerCase();
+                const key2 = cleJoueur(n, p);
                 n[key2] = { ...n[key2], ...u };
                 return n;
               });
@@ -8767,7 +8868,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
             const u = { ...p, role };
             setPlayers((prev) => {
               const n = { ...prev };
-              const key2 = Object.keys(n).find((x) => n[x] && (p.id ? n[x].id === p.id : n[x] === p)) || (p.name || "").toLowerCase();
+              const key2 = cleJoueur(n, p);
               n[key2] = { ...n[key2], ...u };
               return n;
             });
@@ -8785,9 +8886,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
           const u = { ...p, team: "" };
           await supaUpsertPlayer(u);
           setPlayers((prev) => {
-            const n = { ...prev };
-            n[(p.name || "").toLowerCase().trim()] = { ...u, id: p.id };
-            return n;
+            return poserJoueur(prev, { ...u, id: p.id });
           });
           showToast(p.name + " → Free Agent", "#F59E0B");
         }} style={{ padding: "5px 8px", background: "rgba(245,158,11,.08)", border: "1px solid rgba(245,158,11,.2)", borderRadius: 6, color: "#F59E0B", fontSize: 10, fontWeight: 700, cursor: "pointer" }}>FA</button>}<button onClick={(e) => {
@@ -8807,9 +8906,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
             const u = { ...p2, team: "" };
             await supaUpsertPlayer(u);
             setPlayers((prev) => {
-              const n = { ...prev };
-              n[(p2.name || "").toLowerCase().trim()] = { ...u, id: p2.id };
-              return n;
+              return poserJoueur(prev, { ...u, id: p2.id });
             });
             showToast(p2.name + " → FA", "#F59E0B");
             closeEdit();
@@ -9012,7 +9109,7 @@ function PhotoMigrator({ allPlayers, setPlayers, showToast }) {
           await supaUpsertPlayer({ ...p, photo_url: permUrl, avatar_url: permUrl });
           setPlayers((prev) => {
             const n = { ...prev };
-            const k = (p.name || "").toLowerCase().trim();
+            const k = cleJoueur(n, p);
             if (n[k]) n[k] = { ...n[k], photo_url: permUrl, avatar_url: permUrl };
             return n;
           });
@@ -9294,7 +9391,7 @@ function ClubBetPicker({ pick, setPick, onClose }) {
   const all = (on) => setPick((x) => ({ ...x, sel: new Set(on ? x.list.map((b) => String(b.id)) : []) }));
   const ok = () => {
     try {
-      window.dispatchEvent(new CustomEvent("emeieks-player-team", { detail: { name: pick.name, game: pick.game, team: pick.team, ids: [...pick.sel] } }));
+      window.dispatchEvent(new CustomEvent("emeieks-player-team", { detail: { id: pick.id, name: pick.name, game: pick.game, team: pick.team, ids: [...pick.sel] } }));
     } catch (e) {
     }
     onClose();
@@ -9314,18 +9411,18 @@ function GamePlayerSearch({ game, bets, allPlayers, teamLogos = {} }) {
     const m = {};
     bets.forEach((b) => {
       if (b.game !== game) return;
-      const k = (b.player || "").toLowerCase().trim();
+      const k = nomPari(b).toLowerCase().trim();
       if (!k || !k.includes(ql)) return;
       (m[k] = m[k] || []).push(b);
     });
     Object.values(allPlayers).forEach((p) => {
       if (p && p.game === game) {
-        const k = (p.name || "").toLowerCase().trim();
+        const k = nomUnique(allPlayers, p.name, p.game, p.team || "FA").toLowerCase().trim();
         if (k.includes(ql) && !m[k]) m[k] = [];
       }
     });
     return Object.entries(m).map(([k, l]) => {
-      const p = allPlayers[k] || { name: l[0]?.player || k };
+      const p = parClub(allPlayers, k, game) || allPlayers[k] || { name: l[0]?.player || k };
       return { k, p, ...psAgg(l) };
     }).sort((a, b) => (a.k.startsWith(ql) ? 0 : 1) - (b.k.startsWith(ql) ? 0 : 1) || b.n - a.n).slice(0, 8);
   }, [q, bets, allPlayers, game]);
@@ -9337,7 +9434,7 @@ function GamePlayerSearch({ game, bets, allPlayers, teamLogos = {} }) {
   />{q && <button onClick={() => setQ("")} aria-label="Effacer" style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", color: "#6b7280", cursor: "pointer", display: "flex" }}><Ic n="x" s={14} /></button>}</div>{q && (res.length === 0 ? <div style={{ fontSize: 12, color: "#6b7280", padding: "10px 2px 4px" }}>Aucun joueur {game} pour « {q} »</div> : <div style={{ marginTop: 8, border: "1px solid #1F2937", borderRadius: 11, overflow: "hidden" }}>{res.map((r, i) => {
     const ph = r.p.photo_url || r.p.avatar_url;
     const lg = r.p.team && (teamLogos[r.p.team + "__" + game] || r.p.team_logo_url);
-    return <button key={r.k} onClick={() => openPlayerSheet(r.p.name)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 11, padding: "9px 11px", background: "#0f1524", border: "none", borderTop: i ? "1px solid rgba(255,255,255,.05)" : "none", cursor: "pointer", textAlign: "left", fontFamily: "Inter,sans-serif" }}><span style={{ width: 36, height: 36, borderRadius: 18, overflow: "hidden", background: "rgba(255,255,255,.05)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>{ph ? <img src={ph} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} /> : <span style={{ fontSize: 14, fontWeight: 800, color: "#9ca3af" }}>{(r.p.name || "?")[0].toUpperCase()}</span>}</span><span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 800, color: "#eef1f7" }}>{capName(r.p.name)}{lg && <img src={lg} alt="" style={{ width: 15, height: 15, objectFit: "contain" }} />}</span><span style={{ fontSize: 11.5, color: "#7c8599" }}>{[r.p.team, r.p.role].filter(Boolean).join(" · ")}{r.n ? (r.p.team || r.p.role ? " · " : "") + r.n + " paris · " + r.wr.toFixed(0) + "%" : ""}</span></span><span style={{ fontSize: 14, fontWeight: 800, color: r.n ? pcol(r.profit) : "#4b5563" }}>{r.n ? money$(r.profit) : "—"}</span><span style={{ color: "#6b7280" }}>›</span></button>;
+    return <button key={r.k} onClick={() => openPlayerSheet(r.p.name, r.p)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 11, padding: "9px 11px", background: "#0f1524", border: "none", borderTop: i ? "1px solid rgba(255,255,255,.05)" : "none", cursor: "pointer", textAlign: "left", fontFamily: "Inter,sans-serif" }}><span style={{ width: 36, height: 36, borderRadius: 18, overflow: "hidden", background: "rgba(255,255,255,.05)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>{ph ? <img src={ph} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} /> : <span style={{ fontSize: 14, fontWeight: 800, color: "#9ca3af" }}>{(r.p.name || "?")[0].toUpperCase()}</span>}</span><span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 800, color: "#eef1f7" }}>{capName(r.p.name)}{lg && <img src={lg} alt="" style={{ width: 15, height: 15, objectFit: "contain" }} />}</span><span style={{ fontSize: 11.5, color: "#7c8599" }}>{[r.p.team, r.p.role].filter(Boolean).join(" · ")}{r.n ? (r.p.team || r.p.role ? " · " : "") + r.n + " paris · " + r.wr.toFixed(0) + "%" : ""}</span></span><span style={{ fontSize: 14, fontWeight: 800, color: r.n ? pcol(r.profit) : "#4b5563" }}>{r.n ? money$(r.profit) : "—"}</span><span style={{ color: "#6b7280" }}>›</span></button>;
   })}</div>)}</div>;
 }
 function TourSheet({ name, game, bets, allPlayers, teamLogos, onClose }) {
@@ -9368,7 +9465,7 @@ function TourSheet({ name, game, bets, allPlayers, teamLogos, onClose }) {
     const m = /(\d+(?:\.\d+)?)\s+(Kills|Headshots)/i.exec(b.description || "");
     return m ? m[1] + " " + (/head/i.test(m[2]) ? "Headshots" : "Kills") : null;
   };
-  const players = grp((b) => b.player ? capName(b.player) : null).sort((a, b) => b.profit - a.profit);
+  const players = grp((b) => b.player ? capName(nomPari(b)) : null).sort((a, b) => b.profit - a.profit);
   const clubs = grp((b) => clubOfBet(b, allPlayers)).sort((a, b) => b.profit - a.profit);
   const maps = grp((b) => b.mapTag || "Sans map").sort((a, b) => a.k.localeCompare(b.k));
   const kl = grp((b) => {
@@ -9396,7 +9493,7 @@ function TourSheet({ name, game, bets, allPlayers, teamLogos, onClose }) {
   };
   const Stat = ({ l, v, c }) => <div style={{ flex: 1, minWidth: 0, background: "#0f1524", border: "1px solid rgba(255,255,255,.07)", borderRadius: 14, padding: "12px 8px", textAlign: "center" }}><div style={{ fontSize: 11, color: "#7c8599", fontWeight: 700, textTransform: "none", letterSpacing: 0 }}>{l}</div><div style={{ fontSize: 19, fontWeight: 900, color: c || "#eef1f7", marginTop: 4 }}>{v}</div></div>;
   const playerLogo = (nm) => {
-    const p = allPlayers[(nm || "").toLowerCase().trim()];
+    const p = parClub(allPlayers, nm, game) || allPlayers[(nm || "").toLowerCase().trim()];
     return p ? p.photo_url || p.avatar_url || null : null;
   };
   return <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 455, background: "rgba(0,0,0,.75)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", overflowY: "auto" }}><div onClick={(e) => e.stopPropagation()} style={{ maxWidth: 760, margin: "0 auto", minHeight: "100%", background: "#0B1220", paddingBottom: 40 }}><div style={{ position: "relative", overflow: "hidden", containerType: "inline-size", background: "radial-gradient(120% 150% at 88% 30%," + col + "55 0%,rgba(11,18,32,0) 58%),linear-gradient(180deg,#0d1830 0%,#09101f 100%)", borderBottom: "3px solid " + col }}><div style={{ position: "absolute", left: "2%", top: "50%", transform: "translateY(-50%)", fontSize: "min(150px, calc(96cqw / " + (Math.max(4, name.length) * 0.66).toFixed(2) + "))", fontWeight: 900, letterSpacing: -2, whiteSpace: "nowrap", color: "transparent", WebkitTextStroke: "1.5px " + col + "66", pointerEvents: "none", textTransform: "none", lineHeight: 1 }}>{name}</div><button onClick={onClose} aria-label="Fermer" style={{ position: "absolute", top: 12, left: 12, zIndex: 3, width: 36, height: 36, borderRadius: 18, border: "none", background: "rgba(0,0,0,.4)", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Ic n="x" s={16} w={2.6} /></button><div style={{ position: "relative", zIndex: 2, display: "flex", alignItems: "center", gap: 16, padding: "64px 18px 24px", minHeight: 190 }}>{logo ? <img src={logo} alt={name} style={{ width: "clamp(76px,20vw,112px)", height: "clamp(76px,20vw,112px)", objectFit: "contain", flexShrink: 0, filter: "drop-shadow(0 6px 18px rgba(0,0,0,.5))" }} /> : <div style={{ width: 90, height: 90, borderRadius: 22, background: "rgba(251,191,36,.12)", border: "1px solid rgba(251,191,36,.3)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fbbf24", flexShrink: 0 }}><Ic n="trophy" s={40} /></div>}<div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: "clamp(24px,7vw,38px)", fontWeight: 900, color: "#fff", letterSpacing: -1, lineHeight: 1.05 }}>{name}</div><div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 10, flexWrap: "wrap", fontSize: 14, color: "#cbd5e1", fontWeight: 600 }}><GameLogo game={game} size={18} /><span style={{ color: acc }}>{game}</span><span style={{ color: "#5b6478" }}>•</span><span>{tot.won} - {tot.lost}</span>{pending > 0 && <><span style={{ color: "#5b6478" }}>•</span><span>{pending} en cours</span></>}</div></div>{tot.n > 0 && <div style={{ alignSelf: "flex-end", fontSize: "clamp(26px,7vw,42px)", fontWeight: 900, letterSpacing: -1, color: pcol(tot.profit), textShadow: "0 2px 14px rgba(0,0,0,.6)" }}>{money$(tot.profit)}</div>}</div></div><div style={{ padding: "14px 14px 0" }}><div style={{ display: "flex", gap: 8, marginBottom: 16 }}><Stat l="Paris" v={tot.n} /><Stat l="Réussite" v={tot.wr.toFixed(0) + "%"} /><Stat l="ROI" v={(tot.roi >= 0 ? "+" : "") + tot.roi.toFixed(1) + "%"} c={pcol(tot.roi)} /><Stat l="Cote moy." v={tot.odds ? tot.odds.toFixed(2) : "—"} /></div><Pair title="Over / Under" a={mine.filter((b) => b.overUnder === "Over")} b={mine.filter((b) => b.overUnder === "Under")} la="Over" lb="Under" ca="#22C55E" cb="#60A5FA" /><Pair title="Live / Pas live" a={mine.filter((b) => b.isLive)} b={mine.filter((b) => !b.isLive)} la="Live" lb="Pas live" ca="#EF4444" cb="#cbd5e1" />{(game === "CS2" || game === "Valorant") && <Pair title="Headshots / Kills" a={mine.filter(isHS)} b={mine.filter((b) => !isHS(b))} la="Headshots" lb="Kills" ca="#F472B6" cb="#A78BFA" />}<List title="Joueurs" rows={players} onPick={(nm) => {
@@ -9948,7 +10045,7 @@ function WeeklyRecap({ bets, onClose }) {
   const worst = [...segs].sort((x, y) => x.pr - y.pr)[0];
   const byP = {};
   wk.forEach((b) => {
-    const k = capName(b.player || "?");
+    const k = capName(nomPari(b) || "?");
     (byP[k] = byP[k] || []).push(b);
   });
   const pl = Object.entries(byP).map(([k, l]) => ({ k, ...ag(l) }));
@@ -9979,7 +10076,7 @@ function exHS(b) {
   return !!b.isHeadshot || /headshot/i.test(b.description || "");
 }
 function exRole(b, ap) {
-  const p = ap && ap[(b.player || "").toLowerCase().trim()];
+  const p = ap && (parClub(ap, b.player, b.game, b.team) || ap[(b.player || "").toLowerCase().trim()]);
   return normalizeRole(b.role || p && p.role || "", b.game) || "";
 }
 function exNum(x) {
@@ -10034,9 +10131,9 @@ function exDims(ap) {
     { k: "month", t: "Mois", v: (b) => String(b.datetime || "").slice(0, 7) || null, sort: "desc" },
     { k: "club", t: "Clubs", v: (b) => b.team && b.team !== "?" ? b.team : null, top: 15 },
     { k: "player", t: "Joueurs", v: (b) => {
-      const p = String(b.player || "").trim();
+      const p = nomPari(b).trim();
       if (!p) return null;
-      return capName(p.toLowerCase());
+      return capName(p === b.player.trim() ? p.toLowerCase() : p);
     }, top: 15 }
   ];
 }
@@ -10078,7 +10175,7 @@ function Explorer({ bets, allPlayers, initial = [], title, onClose, teamLogos = 
       return u ? box(<img src={u} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />) : null;
     }
     if (k === "player") {
-      const pl = allPlayers[String(v).toLowerCase().trim()] || Object.values(allPlayers || {}).find((p) => p && cutNorm(p.name) === cutNorm(v));
+      const pl = parClub(allPlayers, v) || allPlayers[String(v).toLowerCase().trim()] || Object.values(allPlayers || {}).find((p) => p && cutNorm(p.name) === cutNorm(v));
       const u = pl && getAvatarSrc(pl);
       return box(u ? <img src={u} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} /> : <b style={{ fontSize: 10, color: "#9ca3af" }}>{String(v).slice(0, 2).toUpperCase()}</b>);
     }
@@ -10224,8 +10321,8 @@ function Explorer({ bets, allPlayers, initial = [], title, onClose, teamLogos = 
     const nM = new Set(mpsF.map((x) => x.match_key)).size, nOT = mpsF.filter((x) => x.ot).length;
     const kp = [["Paris", String(tot.n), tot.w + "-" + tot.l], ["WR", pct(tot.wr), tot.avgOdds ? "cote @" + tot.avgOdds.toFixed(2) : null, tot.wr >= 55 ? C.gr : tot.wr < 45 ? C.rd : null], ["Profit", m$(tot.pr), "ROI " + (tot.roi > 0 ? "+" : "") + (tot.roi || 0).toFixed(1) + " %", pc(tot.pr)], ...ctxF.k === "bk" ? [["Misé", Math.round(tot.st) + " " + CUR], ["Cote moy.", "@" + tot.avgOdds.toFixed(2)], ["ROI", (tot.roi > 0 ? "+" : "") + tot.roi.toFixed(1) + " %", null, pc(tot.roi)]] : !mpsF.length ? [] : [["Matchs", String(nM)], ["Maps", String(mpsF.length)], ...ctxG === "LoL" || ctxG === "Dota2" ? [] : [["OT", pct(nOT / mpsF.length * 100), nOT ? nOT + " OT" : null, C.yl]]]];
     const plRows = grp(list2, (b) => {
-      const p = String(b.player || "").trim();
-      return p ? capName(p.toLowerCase()) : null;
+      const p = nomPari(b).trim();
+      return p ? capName(p === b.player.trim() ? p.toLowerCase() : p) : null;
     }).sort((a, b) => b.pr - a.pr);
     const tmRows = grp(list2, (b) => clubOfBet(b, allPlayers) || b.team || null).sort((a, b) => b.pr - a.pr);
     const gmRows = grp(list2, (b) => b.game || null).sort((a, b) => b.pr - a.pr);
@@ -10470,9 +10567,11 @@ function ClubSheet({ team, game, bets, allPlayers, teamLogos, onClose }) {
       return p && p.game === game && p.team !== team && k.includes(qq) && !k.includes(":");
     }).slice(0, 8);
   })();
-  const startPick = (nm, toTeam) => {
-    const l = bets.filter((b) => b.game === game && (b.player || "").toLowerCase().trim() === nm).sort((a, b) => String(b.datetime || "").localeCompare(String(a.datetime || "")));
-    setPick({ name: nm, team: toTeam, game, list: l, sel: new Set(l.filter((b) => clubOfBet(b, allPlayers) !== toTeam).map((b) => String(b.id))) });
+  const startPick = (cle, toTeam) => {
+    const pj = allPlayers[cle];
+    const nm = pj ? (pj.name || "").toLowerCase().trim() : cle;
+    const l = bets.filter((b) => b.game === game && (pj ? pariDe(allPlayers, b, pj) : (b.player || "").toLowerCase().trim() === nm)).sort((a, b) => String(b.datetime || "").localeCompare(String(a.datetime || "")));
+    setPick({ name: nm, id: pj && pj.id, team: toTeam, game, list: l, sel: new Set(l.filter((b) => clubOfBet(b, allPlayers) !== toTeam).map((b) => String(b.id))) });
     setAdding(false);
     setAddQ("");
   };
@@ -10498,17 +10597,17 @@ function ClubSheet({ team, game, bets, allPlayers, teamLogos, onClose }) {
     const ph = r.p.photo_url || r.p.avatar_url;
     return <button key={r.p.name} onClick={() => {
       onClose();
-      openPlayerSheet(r.p.name);
+      openPlayerSheet(r.p.name, r.p.game ? r.p : null);
     }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "transparent", border: "none", borderTop: i ? "1px solid rgba(255,255,255,.05)" : "none", cursor: "pointer", textAlign: "left", fontFamily: "Inter,sans-serif" }}><span style={{ width: 44, height: 44, borderRadius: 22, overflow: "hidden", background: "rgba(255,255,255,.05)", flexShrink: 0, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>{ph ? <img src={ph} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} /> : <span style={{ fontSize: 16, fontWeight: 800, color: "#9ca3af", marginBottom: 11 }}>{(r.p.name || "?")[0].toUpperCase()}</span>}</span><span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 15, fontWeight: 800, color: "#eef1f7" }}>{capName(r.p.name)}{r.p.role && <span style={{ fontSize: 11, fontWeight: 700, color: "#9ca3af", marginLeft: 7 }}>{r.p.role}</span>}</span><span style={{ fontSize: 11.5, color: "#7c8599" }}>{r.n ? r.won + "-" + r.lost + " · " + r.wr.toFixed(0) + "% · ROI " + (r.roi >= 0 ? "+" : "") + r.roi.toFixed(1) + "%" : "–"}{r.pending ? " · " + r.pending + " en cours" : ""}</span></span><span style={{ fontSize: 15, fontWeight: 800, color: r.n ? pcol(r.profit) : "#4b5563" }}>{r.n ? money$(r.profit) : "—"}</span><span role="button" title="Changer de club" onClick={(e) => {
       e.stopPropagation();
       const nt = window.prompt("Nouveau club de " + capName(r.p.name) + " :", team);
-      if (nt && nt.trim() && nt.trim() !== team) startPick((r.p.name || "").toLowerCase().trim(), nt.trim());
+      if (nt && nt.trim() && nt.trim() !== team) startPick(cleJoueur(allPlayers, r.p), nt.trim());
     }} style={{ width: 30, height: 30, borderRadius: 8, border: "1px solid rgba(255,255,255,.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#c4b5fd", fontSize: 14, flexShrink: 0 }}>⇄</span></button>;
   })}</div>{former.length > 0 && <><div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0, textTransform: "none", color: "#9ca3af", margin: "18px 2px 8px" }}>Anciens joueurs</div><div style={{ background: "#111827", border: "1px solid #1F2937", borderRadius: 14, overflow: "hidden" }}>{former.map((r, i) => {
     const ph = r.p.photo_url || r.p.avatar_url;
     return <button key={r.p.name} onClick={() => {
       onClose();
-      openPlayerSheet(r.p.name);
+      openPlayerSheet(r.p.name, r.p.game ? r.p : null);
     }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "10px 12px", background: "transparent", border: "none", borderTop: i ? "1px solid rgba(255,255,255,.05)" : "none", cursor: "pointer", textAlign: "left", fontFamily: "Inter,sans-serif", opacity: 0.9 }}><span style={{ width: 40, height: 40, borderRadius: 20, overflow: "hidden", background: "rgba(255,255,255,.05)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", filter: "grayscale(.6)" }}>{ph ? <img src={ph} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} /> : <span style={{ fontSize: 15, fontWeight: 800, color: "#9ca3af" }}>{(r.p.name || "?")[0].toUpperCase()}</span>}</span><span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 14, fontWeight: 800, color: "#d1d5db" }}>{capName(r.p.name)}<span style={{ fontSize: 11, fontWeight: 600, color: "#7c8599", marginLeft: 7 }}>→ {r.now}</span></span><span style={{ fontSize: 11.5, color: "#7c8599" }}>{r.n ? r.won + "-" + r.lost + " · " + r.wr.toFixed(0) + "% · ROI " + (r.roi >= 0 ? "+" : "") + r.roi.toFixed(1) + "%" : "–"}{r.pending ? " · " + r.pending + " en cours" : ""}</span></span><span style={{ fontSize: 15, fontWeight: 800, color: r.n ? pcol(r.profit) : "#4b5563" }}>{r.n ? money$(r.profit) : "—"}</span></button>;
   })}</div></>}{tours.length > 0 && <><div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0, textTransform: "none", color: "#9ca3af", margin: "18px 2px 8px" }}>Par tournoi</div><div style={{ background: "#111827", border: "1px solid #1F2937", borderRadius: 14, overflow: "hidden" }}>{tours.map((r, i) => <div key={r.t} onClick={r.t !== "Sans tournoi" ? () => {
     onClose();
@@ -10719,12 +10818,12 @@ function CleanupPanel({ bets, setBets, allPlayers, tourneyCal = [], showToast, o
     if (!rows) return [];
     const m = {};
     rows.forEach((r) => {
-      const k = (r.name || "").toLowerCase().trim() + "__" + (r.game || "");
+      const k = (r.name || "").toLowerCase().trim() + "__" + (r.game || "") + "__" + teamKey(r.team || "");
       (m[k] = m[k] || []).push(r);
     });
     return Object.values(m).filter((a) => a.length > 1);
   }, [rows]);
-  const noClub = useMemo8(() => bets.filter((b) => (!b.team || b.team === "?") && bpl(allPlayers, b.player, b.game)?.team), [bets, allPlayers]);
+  const noClub = useMemo8(() => bets.filter((b) => (!b.team || b.team === "?") && bpl(allPlayers, b.player, b.game, b.team)?.team), [bets, allPlayers]);
   const noTour = useMemo8(() => bets.filter((b) => tourOfBet(b, allPlayers) === "Hors tournoi"), [bets, allPlayers]);
   const calFor = (b) => {
     const d = String(b.datetime || "").slice(0, 10);
@@ -10734,7 +10833,7 @@ function CleanupPanel({ bets, setBets, allPlayers, tourneyCal = [], showToast, o
   };
   const autoTour = noTour.filter((b) => calFor(b));
   const caseMismatch = useMemo8(() => bets.filter((b) => {
-    const p = bpl(allPlayers, b.player, b.game);
+    const p = bpl(allPlayers, b.player, b.game, b.team);
     return p && p.name && b.player !== p.name;
   }), [bets, allPlayers]);
   const merge = async (grp) => {
@@ -10759,7 +10858,7 @@ function CleanupPanel({ bets, setBets, allPlayers, tourneyCal = [], showToast, o
   };
   const Row = ({ title, sub, n, color, action, onAction, extra }) => <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderTop: "1px solid " + SV.line }}><span style={{ minWidth: 34, height: 26, padding: "0 8px", borderRadius: 8, background: n ? color + "22" : "rgba(255,255,255,.04)", color: n ? color : "#4b5563", fontSize: 13, fontWeight: 900, display: "flex", alignItems: "center", justifyContent: "center" }}>{n}</span><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, fontWeight: 700, color: SV.text }}>{title}</div><div style={{ fontSize: 12, color: SV.sub, marginTop: 2 }}>{sub}</div></div>{extra}{n > 0 && action && <button onClick={onAction} disabled={!!busy} style={{ padding: "7px 12px", borderRadius: 10, border: "none", background: "linear-gradient(135deg,#7C3AED,#3B82F6)", color: "#fff", fontSize: 12, fontWeight: 800, cursor: "pointer", opacity: busy ? 0.6 : 1, whiteSpace: "nowrap" }}>{action}</button>}</div>;
   const total = dupGroups.length + noClub.length + caseMismatch.length + autoTour.length;
-  return <div style={{ marginBottom: 8 }}><SuiviHead n="warn" color="#F59E0B" title="Nettoyage" sub={open ? rows == null ? "Analyse…" : total ? total + " correction(s) possible(s)" : "Tout est propre" : null} open={open} onClick={() => setOpen((v) => !v)} />{open && <div style={{ ...SV_BODY, padding: 0 }}><Row n={dupGroups.length} color="#EF4444" title="Joueurs en double" sub="Même pseudo et même jeu dans Supabase (ex : ZywOo / zywoo)" />{dupGroups.map((g) => <div key={g[0].id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px 8px 60px", borderTop: "1px solid " + SV.line }}><span style={{ flex: 1, fontSize: 12.5, color: "#cbd5e1" }}>{g.map((r) => r.name).join(" · ")} <span style={{ color: "#6b7280" }}>({g[0].game})</span></span><button onClick={() => merge(g)} disabled={!!busy} style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid rgba(239,68,68,.35)", background: "rgba(239,68,68,.1)", color: "#EF4444", fontSize: 11.5, fontWeight: 800, cursor: "pointer" }}>Fusionner</button></div>)}<Row
+  return <div style={{ marginBottom: 8 }}><SuiviHead n="warn" color="#F59E0B" title="Nettoyage" sub={open ? rows == null ? "Analyse…" : total ? total + " correction(s) possible(s)" : "Tout est propre" : null} open={open} onClick={() => setOpen((v) => !v)} />{open && <div style={{ ...SV_BODY, padding: 0 }}><Row n={dupGroups.length} color="#EF4444" title="Joueurs en double" sub="Même pseudo, même jeu et même club" />{dupGroups.map((g) => <div key={g[0].id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px 8px 60px", borderTop: "1px solid " + SV.line }}><span style={{ flex: 1, fontSize: 12.5, color: "#cbd5e1" }}>{g.map((r) => r.name).join(" · ")} <span style={{ color: "#6b7280" }}>({g[0].game})</span></span><button onClick={() => merge(g)} disabled={!!busy} style={{ padding: "5px 10px", borderRadius: 8, border: "1px solid rgba(239,68,68,.35)", background: "rgba(239,68,68,.1)", color: "#EF4444", fontSize: 11.5, fontWeight: 800, cursor: "pointer" }}>Fusionner</button></div>)}<Row
     n={caseMismatch.length}
     color="#A78BFA"
     title="Paris avec un pseudo mal écrit"
@@ -10767,7 +10866,7 @@ function CleanupPanel({ bets, setBets, allPlayers, tourneyCal = [], showToast, o
     action="Corriger"
     onAction={() => {
       setBets((prev) => prev.map((b) => {
-        const p = bpl(allPlayers, b.player, b.game);
+        const p = bpl(allPlayers, b.player, b.game, b.team);
         return p && p.name && b.player !== p.name ? { ...b, player: p.name } : b;
       }));
       showToast && showToast(caseMismatch.length + " pari(s) corrigé(s)", "#22C55E");
@@ -10781,7 +10880,7 @@ function CleanupPanel({ bets, setBets, allPlayers, tourneyCal = [], showToast, o
     onAction={() => {
       setBets((prev) => prev.map((b) => {
         if (b.team && b.team !== "?") return b;
-        const p = bpl(allPlayers, b.player, b.game);
+        const p = bpl(allPlayers, b.player, b.game, b.team);
         return p && p.team ? { ...b, team: p.team } : b;
       }));
       showToast && showToast(noClub.length + " pari(s) mis à jour", "#22C55E");
@@ -11468,7 +11567,7 @@ function useChampData(bets, allPlayers) {
       const r = prOf(b);
       if (!r) return;
       const a = get(r.champion);
-      const pi = bpl(allPlayers, b.player, b.game);
+      const pi = bpl(allPlayers, b.player, b.game, b.team);
       a.bets.push({ ...b, _lg: b.tournament || b.league || pi && pi.league || "", _k: Number(r.kills) || 0 });
     });
     return Object.values(o).map((a) => {
@@ -11643,14 +11742,14 @@ function PSStat({ label, value, color, sub }) {
 function PlayerSheet({ name, player, bets, teamLogos, allPlayers = {}, activeTourneys = {}, onClose, onSaved, showToast }) {
   const [edit, setEdit] = useState13(false);
   const [period, setPeriod] = useState13("all");
-  const key = (name || "").toLowerCase().trim();
   const p = player || { name };
+  const key = String(player && player.name || name || "").toLowerCase().trim();
   const game = p.game || (bets.find((b) => (b.player || "").toLowerCase().trim() === key) || {}).game || "";
   const cfg = GAME_CFG[game] || { accent: "#A78BFA" };
   const acc = cfg.accent || "#A78BFA";
   const teamLogo = p.team && teamLogos[p.team + "__" + game] || p.team_logo_url || null;
   const photo = p.photo_url || p.avatar_url || (p.avatar_file ? AVATARS_BUCKET + encodeURIComponent(p.avatar_file) : null);
-  const mine = useMemo10(() => bets.filter((b) => (b.player || "").toLowerCase().trim() === key).sort((a, b) => String(b.datetime || "").localeCompare(String(a.datetime || ""))), [bets, key]);
+  const mine = useMemo10(() => bets.filter((b) => player ? pariDe(allPlayers, b, player) : (b.player || "").toLowerCase().trim() === key).sort((a, b) => String(b.datetime || "").localeCompare(String(a.datetime || ""))), [bets, key, player, allPlayers]);
   const all = psAgg(mine);
   const cutoff = (() => {
     const d = /* @__PURE__ */ new Date();
@@ -11959,15 +12058,29 @@ function PlayerEditSheet({ p, name, game: game0, teamLogo, photo, onClose, onSav
       let saved = null;
       let pid = p.id;
       if (!pid) {
-        const names = [...new Set([p.name, name, row.name].filter(Boolean))];
+        let autre = false;
+        if (isNew) {
+          const ex = await cloudDb("players?select=id,name,game,team&game=eq." + encodeURIComponent(row.game) + "&name=ilike." + encodeURIComponent(row.name.replace(/[%_*]/g, ""))) || [];
+          const meme = ex.find((x) => teamKey(x.team || "") === teamKey(row.team));
+          if (meme) pid = meme.id;
+          else if (ex.length) {
+            if (window.confirm(row.name + " existe déjà" + (ex[0].team ? " chez " + ex[0].team : " (agent libre)") + ".\n\nOK = c'est un AUTRE joueur avec le même pseudo\nAnnuler = c'est le même joueur, il change de club")) autre = true;
+            else pid = ex[0].id;
+          }
+        }
+        const names = pid || autre ? [] : [...new Set([p.name, name, row.name].filter(Boolean))];
         for (const nm of names) {
           const ex = await cloudDb("players?select=id,game&name=ilike." + encodeURIComponent(nm.replace(/[%_*]/g, "")));
-          const hit = (ex || []).find((x) => x.game === row.game) || (ex || [])[0];
+          const hit = (ex || []).find((x) => x.game === row.game);
           if (hit) {
             pid = hit.id;
             break;
           }
         }
+      }
+      if (pid && pid !== p.id && !ph) {
+        delete row.photo_url;
+        delete row.avatar_url;
       }
       if (pid) {
         const r = await cloudDb("players?id=eq." + encodeURIComponent(pid), { method: "PATCH", body: row, prefer: "return=representation" });
@@ -13454,7 +13567,7 @@ function detailStats(ctx) {
     if (filterType === "tourney") betsF = betsF.filter((b) => (effectiveTournament(b, allPlayers) || "Hors tournoi") === filterValue);
     if (filterType === "bk") betsF = betsF.filter((b) => (b.bookmaker || "Autre") === filterValue);
     if (filterType === "kill") betsF = betsF.filter((b) => b.description && b.description.includes(filterValue));
-    if (filterType === "player") betsF = betsF.filter((b) => b.player && b.player.toLowerCase() === filterValue.toLowerCase());
+    if (filterType === "player") betsF = betsF.filter((b) => b.player && (b.player.toLowerCase() === filterValue.toLowerCase() || nomPari(b).toLowerCase() === filterValue.toLowerCase()));
     if (!betsF.length) return null;
     const cfg = GAME_CFG[game] || { accent: "#A78BFA" };
     const isCS2 = game === "CS2", isLoL = game === "LoL";
@@ -14296,8 +14409,8 @@ function ajoutPari(ctx) {
         if (!src2) return null;
         return <img src={String(src2).replace("__FAILED__", "")} alt={lg} onError={(e) => e.target.style.display = "none"} style={{ height: "0.68em", width: "auto", maxWidth: "0.95em", objectFit: "contain", objectPosition: "left center", flexShrink: 0, display: "block", marginLeft: "0.08em", transform: "translateY(0.05em)", filter: "drop-shadow(0 1px 2px rgba(0,0,0,.4))" }} />;
       })()} />{(() => {
-        const k = (form.autoInfo.name || form.player || "").toLowerCase().trim();
-        const a = psAgg(betsForDisplay.filter((b) => (b.player || "").toLowerCase().trim() === k));
+        const k = { ...form.autoInfo, name: form.autoInfo.name || form.player || "" };
+        const a = psAgg(betsForDisplay.filter((b) => pariDe(allPlayers, b, k)));
         if (!a.n) return <div style={{ font: "600 14px/20px Inter,sans-serif", color: "rgba(255,255,255,.85)" }}>Aucun pari terminé</div>;
         const c = a.profit > 0 ? "#3DFF8A" : a.profit < 0 ? "#FF5C5C" : "#fff";
         return <div style={{ display: "flex", alignItems: "center", gap: 6, font: "800 14px/20px Inter,sans-serif", color: "#fff", whiteSpace: "nowrap" }}><span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", height: 26, minWidth: 74, padding: "0 10px", boxSizing: "border-box", borderRadius: 7, background: "rgba(0,0,0,.42)" }}>{a.won}-{a.lost}</span><span style={{ ...{ display: "inline-flex", alignItems: "center", justifyContent: "center", height: 26, minWidth: 74, padding: "0 10px", boxSizing: "border-box", borderRadius: 7, background: "rgba(0,0,0,.42)" }, color: c }}>{fmtM(a.profit)}</span></div>;
@@ -14514,7 +14627,7 @@ function suiviBotEV(ctx) {
     ><span style={{ fontSize: 12.5, fontWeight: 700, color: "#FBBF24" }}>{on ? <span style={{ color: "#C4B5FD" }}>✓ {a.map || "?"}</span> : "Map " + (a.map || "?")}</span><span style={{ minWidth: 0 }}><span style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap", fontSize: 15, fontWeight: 700 }}>{a.player}{a.status === "new" && isNew(a) && <Tag c="#A78BFA">NEW</Tag>}{a.live && <Tag c="#38BDF8">LIVE</Tag>}</span><span style={{ display: "block", fontSize: 13, color: "#A9B3C7", marginTop: 3 }}>{a.side === "over" ? "Over" : "Under"} {a.book_line} {hs ? "headshots" : "kills"}</span></span><span style={{ textAlign: "right" }}><span style={{ display: "block", fontSize: 16, fontWeight: 800 }}>{p != null && <s style={{ fontSize: 12.5, fontWeight: 500, color: "#8B93A7", marginRight: 6 }}>{p.toFixed(2)}</s>}{Number(a.book_odds).toFixed(2)}</span><span style={{ display: "block", fontSize: 12.5, color: "#22C55E", fontWeight: 700, marginTop: 2 }}>+{a.edge}</span></span></button>{!evSel && evPick === a.key && <div style={{ display: "flex", gap: 8, padding: "0 14px 13px" }}><button onClick={() => {
       setEvPick(null);
       add(a);
-    }} style={{ ...btn, flex: 1, border: "none", background: "#7C3AED", color: "#fff" }}>Ajouter</button><button onClick={() => openPlayerSheet(a.player)} style={{ ...btn, padding: "0 13px", border: "1px solid #2B3648", background: "none", color: "#C7CEDC" }}>Fiche</button><button onClick={() => {
+    }} style={{ ...btn, flex: 1, border: "none", background: "#7C3AED", color: "#fff" }}>Ajouter</button><button onClick={() => openPlayerSheet(a.player, { name: a.player, game: a.game, team: a.team })} style={{ ...btn, padding: "0 13px", border: "1px solid #2B3648", background: "none", color: "#C7CEDC" }}>Fiche</button><button onClick={() => {
       setEvPick(null);
       evSetStatus(a, "ignored");
     }} style={{ ...btn, padding: "0 13px", border: "1px solid #2B3648", background: "none", color: "#C7CEDC" }}>Ignorer</button></div>}</div>;
@@ -14810,7 +14923,7 @@ function ecranSuivi(ctx) {
     const ok = evQuick.bk && st > 0;
     const G = { "League of Legends": "LoL", "Dota 2": "Dota2" }[a.game] || a.game;
     const [t1, t2] = evTeams(a);
-    const pl = findPlayer(a.player, a.game) || {};
+    const pl = findPlayer(a.player, a.game, a.team) || {};
     const photo = pl.photo_url || pl.avatar_url;
     const odds = Number(a.book_odds);
     const gain = st > 0 ? Math.round(st * (odds - 1) * 100) / 100 : null;
@@ -15233,14 +15346,10 @@ function fenetreJoueur(ctx) {
     const { key, data } = editingPlayer;
     const newKey = (data.displayName || key).toLowerCase().trim() || key;
     const playerData = { game: data.game, league: data.league || "", role: data.role || "", team: data.team || "" };
-    supaUpsertPlayer({ name: newKey, ...playerData }).catch(function() {
+    const nom = String(data.displayName || data.name || key).trim();
+    supaUpsertPlayer({ id: data.id, name: nom, ...playerData }).catch(function() {
     });
-    setPlayers((p) => {
-      const n = { ...p };
-      if (newKey !== key) delete n[key];
-      n[newKey] = playerData;
-      return n;
-    });
+    setPlayers((p) => poserJoueur(p, { ...p[key] || {}, id: data.id, name: nom, ...playerData }));
     setEditingPlayer(null);
     showToast((newKey !== key ? key + " → " + newKey + " " : newKey + " ") + "mis à jour ");
   }} style={{ padding: "12px", background: "linear-gradient(135deg,#7C3AED,#3B82F6)", border: "none", borderRadius: 10, color: "#fff", fontWeight: 700, cursor: "pointer", fontFamily: "'Inter',sans-serif" }}>
@@ -15483,7 +15592,7 @@ function fenetreSynchro(ctx) {
       try {
         const result = await supaUpsertPlayer({ name, game, league: "", role: "", team: "" });
         const id = result && result.id;
-        setPlayers((prev) => ({ ...prev, [name.toLowerCase().trim()]: { name, game, league: "", role: "", team: "", id } }));
+        setPlayers((prev) => poserJoueur(prev, { name, game, league: "", role: "", team: "", id }));
         created.push(name);
       } catch (e) {
       }
@@ -15673,9 +15782,14 @@ function AppMain() {
   const applyPlayerSaved = (oldKey, np, logo) => {
     const newKey = (np.name || "").toLowerCase().trim();
     setPlayers((prev) => {
-      const n = { ...prev };
-      if (oldKey && oldKey !== newKey) delete n[oldKey];
-      n[newKey] = { ...prev[oldKey] || {}, ...np };
+      const vieux = prev[oldKey];
+      const base = np.id == null && vieux && GNORM(vieux.game) === GNORM(np.game) ? { ...vieux, ...np } : np;
+      let l0 = prev;
+      if (vieux && vieux.id == null && oldKey !== newKey) {
+        l0 = { ...prev };
+        delete l0[oldKey];
+      }
+      const n = poserJoueur(l0, base);
       if (logo && np.team) Object.keys(n).forEach((k) => {
         if (n[k].team === np.team && n[k].game === np.game) n[k] = { ...n[k], team_logo_url: logo };
       });
@@ -15728,7 +15842,7 @@ function AppMain() {
         let hit = false;
         Object.keys(n).forEach((k) => {
           const p = n[k];
-          if (p && (p.name || "").toLowerCase().trim() === nm && p.game === d.game) {
+          if (p && !hit && (d.id != null ? p.id === d.id : (p.name || "").toLowerCase().trim() === nm && p.game === d.game)) {
             n[k] = { ...p, team: d.team };
             hit = true;
             pid = p.id || pid;
@@ -16220,7 +16334,7 @@ function AppMain() {
     }
   };
   const evToBet = (a, bk, stake, odds, mapTag, idx = 0, silent = false) => {
-    const info = findPlayer(a.player, a.game) || { game: a.game, league: "?", role: "?", team: "?" };
+    const info = findPlayer(a.player, a.game, a.team) || { game: a.game, league: "?", role: "?", team: "?" };
     const hs = a.stat === "headshots";
     const word = hs ? "Headshots" : "Kills";
     const g = { "League of Legends": "LoL", "Dota 2": "Dota2" }[a.game] || a.game;
@@ -16381,7 +16495,7 @@ function AppMain() {
     }
   };
   const evOpenAdd = (a) => {
-    const info = findPlayer(a.player, a.game) || null;
+    const info = findPlayer(a.player, a.game, a.team) || null;
     const hs = a.stat === "headshots";
     const word = hs ? "Headshots" : "Kills";
     const live = false;
@@ -16426,7 +16540,7 @@ function AppMain() {
     if (d.filterType === "tourney") f.push({ k: "tour", label: "Ligue / tournoi : " + v, fn: (b) => (effectiveTournament(b, allPlayers) || "Hors tournoi") === v });
     if (d.filterType === "bk") f.push({ k: "bk", label: "Bookmaker : " + v, fn: (b) => (b.bookmaker || "Autre") === v });
     if (d.filterType === "kill") f.push({ k: "line", label: v, fn: (b) => !!b.description && b.description.includes(v) });
-    if (d.filterType === "player") f.push({ k: "player", label: "Joueur : " + v, fn: (b) => (b.player || "").toLowerCase() === String(v).toLowerCase() });
+    if (d.filterType === "player") f.push({ k: "player", label: "Joueur : " + v, fn: (b) => nomPari(b).toLowerCase() === String(v).toLowerCase() || (b.player || "").toLowerCase() === String(v).toLowerCase() });
     if (d.filterType === "team") f.push({ k: "club", label: "Club : " + v, fn: (b) => teamKey(b.team || clubOfBet(b, allPlayers) || "") === teamKey(v) });
     setExplore({ title: [d.game, v || d.league].filter(Boolean).join(" · "), initial: f });
   };
@@ -16522,8 +16636,9 @@ function AppMain() {
       const obj = {};
       const RMIG = { "Top Laner": "Top", "Toplaner": "Top", "Bot Laner": "Bot", "Botlaner": "Bot", "Mid Laner": "Mid", "Midlaner": "Mid", "Jungler": "Jungle", "jungler": "Jungle", "Jngl": "Jungle", "Jng": "Jungle" };
       rows.forEach((p) => {
-        let k = (p.name || "").toLowerCase();
-        if (obj[k] && obj[k].game !== p.game) k = k + "|" + GNORM(p.game);
+        let k = (p.name || "").toLowerCase().trim();
+        if (obj[k]) k = k + "|" + GNORM(p.game);
+        if (obj[k]) k = k + "|" + p.id;
         obj[k] = {
           id: p.id,
           name: p.name,
@@ -17632,18 +17747,7 @@ function AppMain() {
             later("players", refetch.players);
             return;
           }
-          setPlayers((prev) => {
-            const n = { ...prev };
-            let K = Object.keys(n).find((k) => n[k] && n[k].id === r.id);
-            const base = r.name.toLowerCase();
-            if (K && K.split("|")[0] !== base) {
-              delete n[K];
-              K = null;
-            }
-            if (!K) K = n[base] && n[base].id !== r.id && n[base].game !== r.game ? base + "|" + GNORM(r.game) : base;
-            n[K] = { ...n[K] || {}, id: r.id, name: r.name, game: r.game, league: r.league, role: r.role, team: r.team, photo_url: r.photo_url || null, team_logo_url: r.team_logo_url || null, avatar_url: r.avatar_url || null, avatar_file: r.avatar_file || null };
-            return n;
-          });
+          setPlayers((prev) => poserJoueur(prev, { id: r.id, name: r.name, game: r.game, league: r.league, role: r.role, team: r.team, photo_url: r.photo_url || null, team_logo_url: r.team_logo_url || null, avatar_url: r.avatar_url || null, avatar_file: r.avatar_file || null }));
         });
         ch.subscribe((s) => {
           setLiveState(s);
@@ -17781,7 +17885,7 @@ function AppMain() {
         need.forEach((b) => {
           const r = props.find((x) => x.pkey === cutNorm(b.player));
           if (!r) return;
-          const pl = findPlayer(b.player, b.game) || {};
+          const pl = findPlayer(b.player, b.game, b.team) || {};
           const team = pl.team || b.team || "";
           const [h, aw] = String(r.match).split(/\s+vs\.?\s+/i);
           const k = teamKey(team);
@@ -17806,7 +17910,7 @@ function AppMain() {
   }, [bets.length]);
   const evTeams = (a) => {
     const [t1, t2] = String(a.match || "").split(/\s+vs\.?\s+/i);
-    const pl = findPlayer(a.player, a.game) || {};
+    const pl = findPlayer(a.player, a.game, a.team) || {};
     const mine = pl.team || a.team || "";
     const k = teamKey(mine);
     const hit = (t) => {
@@ -17928,9 +18032,13 @@ function AppMain() {
     });
     return freq;
   }, [bets, bkrolls, season]);
-  const findPlayer = useCallback7(function(name, game) {
+  const findPlayer = useCallback7(function(name, game, team) {
     const key = String(name || "").toLowerCase().trim();
     if (!key) return null;
+    if (!key.includes("|")) {
+      const h = parClub(allPlayers, name, game, team);
+      if (h) return { ...h };
+    }
     if (game && !key.includes("|")) {
       const G = GNORM(game);
       const p0 = allPlayers[key];
@@ -18203,8 +18311,8 @@ function AppMain() {
       const isCS2 = game === "CS2";
       const pm = {};
       gb.forEach((b) => {
-        const pk = String(b.player || "").trim().toLowerCase();
-        if (!pm[pk]) pm[pk] = { player: b.player, count: 0, won: 0, profit: 0, role: b.role || "" };
+        const pk = nomPari(b).trim().toLowerCase();
+        if (!pm[pk]) pm[pk] = { player: nomPari(b), count: 0, won: 0, profit: 0, role: b.role || "" };
         pm[pk].count++;
         pm[pk].profit += b.profit;
         if (b.status === "won") pm[pk].won++;
@@ -18253,7 +18361,7 @@ function AppMain() {
         if (!effT && (b.game === "LoL" || b.game === "Valorant")) {
           effT = b.league;
           if (!effT && allPlayers) {
-            var pi = bpl(allPlayers, b.player, b.game);
+            var pi = bpl(allPlayers, b.player, b.game, b.team);
             if (pi && pi.league) effT = pi.league;
           }
         }
@@ -19023,7 +19131,7 @@ function AppMain() {
       isLive: b.isLive || false,
       mapTag: b.mapTag || "Map 1",
       tournament: b.tournament || "",
-      autoInfo: findPlayer(b.player, b.game) || null,
+      autoInfo: findPlayer(b.player, b.game, b.team) || null,
       ppMapType: b.ppMapType || "",
       ppDescription: b.ppLine || ""
     }));
@@ -19504,7 +19612,8 @@ function AppMain() {
     /* JOUEURS */
   }{view === "players" && ecranSuivi({ activeTourneys, addMenu, allPlayers, autoBks, backingUp, backupAge, backupOpen, bankroll, bets, betsForDisplay, bkBal, bkCap, bkFlows, bkList, bkPhotos, bkrolls, bookmakers, botSt, curBk, customClubs, deletedBets, downloadBackup, editP, editPForm, editPPhotoUrl, editPSaving, editTeam, entityEd, evAlerts, evErr, evFilter, evFocus, evGames, evHide, evIsNew, evLaunch, evLogo, evOddsFrom, evOpenAdd, evOpenM, evPick, evQuick, evRun, evRunning, evSel, evSetStatus, evSort, evTab, evTeams, evToBet, evTog, evVis, findPlayer, form, goBoard, hiddenBKs, importJSON, isMuted, loadTrash, mediaStore, pendingSync, players, quickUnits, restoreAuto, restoreBet, rosterGame, rosterHierarchy, rosterLeague, rosterOpen, rosterTeam, savedTourneys, season, setActiveTourneys, setAddMenu, setBackupOpen, setBets, setBkCap, setBkFlows, setBkList, setBkPhotos, setBkrolls, setCustomClubs, setEditP, setEditPForm, setEditPPhotoUrl, setEditPSaving, setEditTeam, setEntityEd, setEvFilter, setEvGames, setEvOpenM, setEvPick, setEvQuick, setEvSel, setEvSort, setEvTab, setLineBets, setMediaStore, setModalPlayer, setModalTourney, setPform, setPlayers, setQuickUnits, setRosterGame, setRosterLeague, setRosterOpen, setRosterTeam, setSavedTourneys, setSeason, setShowCorbeille, setSuiviOpen, setSuiviTab, setSupaModal, setTaxDeposits, setTeamLogoSaving, setTeamLogoUrl, setTeamLogos, setTourneyCal, settledFiltered, showCorbeille, showToast, srvTrash, suiviOpen, suiviTab, supaOk, syncing, taxDeposits, teamLogoSaving, teamLogoUrl, teamLogos, toggleHideBK, totalProfit, tourneyCal, unitValue })}{modalTourney && fenetreTournoi({ activeTourneys, modalTourney, savedTourneys, setActiveTourneys, setModalTourney, setSavedTourneys, showToast })}{playerEditor && (() => {
     const pe = typeof playerEditor === "object" ? playerEditor : { name: playerEditor };
-    const found = findPlayer(pe.name, pe.game);
+    const f0 = findPlayer(pe.name, pe.game, pe.team);
+    const found = pe.req && f0 && pe.team && f0.team && teamKey(f0.team) !== teamKey(pe.team) ? null : f0;
     const fp = found || { name: pe.name, game: pe.game, team: pe.team || "", role: pe.role || "", league: pe.league || "" };
     const tl = teamLogos[(fp.team || "") + "__" + (fp.game || "")] || fp.team_logo_url || "";
     return <PlayerEditSheet
@@ -19521,11 +19630,7 @@ function AppMain() {
       onDelete={async (pl) => {
         try {
           await supaDeletePlayer(pl.id);
-          setPlayers((prev) => {
-            const n = { ...prev };
-            delete n[(pl.name || "").toLowerCase().trim()];
-            return n;
-          });
+          setPlayers((prev) => retirerJoueur(prev, pl));
           showToast(capName(pl.name) + " supprimé", "#EF4444");
         } catch (e) {
           showToast("Erreur : " + e.message, "#EF4444");
