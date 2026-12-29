@@ -379,6 +379,55 @@ function definir_TEAM_EQ(v) {
   return v;
 }
 
+// run/src/logique/logos.js
+var PAREIL = { natusvincere: "navi", mousesports: "mouz", ninjasinpyjamas: "nip", "9zglobant": "9z", blg: "bilibili", edg: "edward", jdg: "jd", wbg: "weibo", xlg: "xilai", koi: "movistarkoi", mkoi: "movistarkoi", gengesports: "geng", rrq: "rexregumqeon", prx: "paperrex", dfm: "detonationfocusme", nsredforce: "nongshimredforce", tlgaming: "tyloo", th: "heretics", kc: "karminecorp", c9: "cloud9", vit: "vitality" };
+var cleClub = (t) => {
+  const k = teamKey(t);
+  return PAREIL[k] || k;
+};
+var valable = (u) => u && !String(u).includes("__FAILED__");
+function clubs(brut2, joueurs, perso) {
+  const m = /* @__PURE__ */ new Map();
+  const met = (nom, jeu, url) => {
+    if (!nom || !jeu) return;
+    const k = nom + "__" + jeu;
+    const o = m.get(k);
+    if (!o) m.set(k, { nom, jeu, url: valable(url) ? url : "" });
+    else if (!o.url && valable(url)) o.url = url;
+  };
+  Object.entries(brut2 || {}).forEach(([k, u]) => {
+    const i = k.lastIndexOf("__");
+    if (i > 0) met(k.slice(0, i), k.slice(i + 2), u);
+  });
+  Object.values(joueurs || {}).forEach((p) => {
+    if (p && p.team) met(p.team, p.game, p.team_logo_url);
+  });
+  Object.entries(perso || {}).forEach(([jeu, L2]) => {
+    (Array.isArray(L2) ? L2 : []).forEach((c) => c && met(c.name, jeu, c.logoUrl));
+  });
+  return [...m.values()];
+}
+function partagerLogos(brut2, joueurs, perso) {
+  const L2 = clubs(brut2, joueurs, perso);
+  const par = /* @__PURE__ */ new Map();
+  L2.forEach((c) => {
+    const k = cleClub(c.nom);
+    if (c.url && k && !par.has(k)) par.set(k, c.url);
+  });
+  const n = { ...brut2 || {} };
+  L2.forEach((c) => {
+    const k = c.nom + "__" + c.jeu;
+    if (valable(n[k])) return;
+    const u = c.url || par.get(cleClub(c.nom));
+    if (u) n[k] = u;
+  });
+  return n;
+}
+function autresLogos(nom, jeu, url, brut2, joueurs, perso) {
+  const k = cleClub(nom);
+  return clubs(brut2, joueurs, perso).filter((c) => GNORM(c.jeu) !== GNORM(jeu) && cleClub(c.nom) === k && c.url && c.url !== url);
+}
+
 // run/src/logique/joueurs.js
 var bas = (n) => String(n || "").toLowerCase().trim();
 function cleJoueur(liste, p) {
@@ -6698,7 +6747,7 @@ function SimLinkBox({ mk, m, G }) {
   const n = (lk || []).length, ok = (lk || []).filter((x) => x.result).length, u = (lk || []).reduce((a, x) => a + (Number(x.profit) || 0), 0);
   return <section className="mp" style={{ marginTop: 10 }}><div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderBottom: "1px solid var(--ln)" }}><b style={{ fontSize: 14 }}>Paris Simulation</b><span style={{ color: "var(--dm)", fontSize: 13 }}>{lk == null ? "…" : n ? n + " reliés · " + (lk || []).filter((x) => x.result === "won").length + "-" + (lk || []).filter((x) => x.result === "lost").length + (ok ? " · " + fmtM(u) : "") : "aucun relié"}</span><button type="button" onClick={openList} style={{ marginLeft: "auto", height: 30, padding: "0 10px", borderRadius: 6, border: "1px solid var(--lk)", background: "transparent", color: "var(--lk)", fontWeight: 800, fontSize: 12.5, cursor: "pointer" }}>🔗 Lier des paris</button></div>{msg && <div style={{ padding: "8px 12px", fontSize: 12.5, color: msg.startsWith("✓") ? "#4ADE80" : "#FBBF24" }}>{msg}</div>}{open && <div role="dialog" aria-label="Lier des paris de la Simulation" onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 230, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "60px 12px" }}><div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 460, maxHeight: "75vh", display: "flex", flexDirection: "column", background: "#12161D", border: "1px solid #2A3240", borderRadius: 10, overflow: "hidden", fontFamily: "Inter,sans-serif" }}><div style={{ padding: "12px 14px 4px", color: "#fff", fontSize: 14, fontWeight: 800 }}>Lier des paris Simulation à ce match</div><div style={{ padding: "0 14px 10px", color: "#8A94A3", fontSize: 12 }}>Matchs de la Simulation du {f(-1).slice(5)} au {f(1).slice(5)} ({G}). Touche celui qui correspond.</div><div style={{ overflow: "auto", borderTop: "1px solid #2A3240" }}>{cand == null ? <div style={{ padding: 14, color: "#8A94A3", fontSize: 13 }}>Chargement…</div> : !cand.length ? <div style={{ padding: 14, color: "#8A94A3", fontSize: 13 }}>Aucun autre pari fictif ces jours-là.</div> : cand.map((c) => <button key={c.name + c.day} type="button" disabled={!!busy} onClick={() => linkG(c)} style={{ display: "flex", justifyContent: "space-between", gap: 10, width: "100%", textAlign: "left", padding: "10px 14px", border: "none", borderBottom: "1px solid #1E242E", background: "transparent", color: "#E5E7EB", fontSize: 14, cursor: "pointer" }}><span><b>{c.name}</b><span style={{ color: "#8A94A3", fontSize: 12 }}> · {c.day.slice(5)}</span>{c.other ? <span style={{ color: "#FBBF24", fontSize: 11.5 }}> · {c.other} déjà liés ailleurs</span> : null}</span><span style={{ color: "#8A94A3", fontSize: 12.5, whiteSpace: "nowrap" }}>{busy === c.name ? "…" : c.keys.length + " paris" + (c.pend ? " · " + c.pend + " en attente" : "")}</span></button>)}</div></div></div>}</section>;
 }
-function ResultForm({ m, allPlayers, clubs = [], tours = [], L: L2, onClose, bets = [], setBets }) {
+function ResultForm({ m, allPlayers, clubs: clubs2 = [], tours = [], L: L2, onClose, bets = [], setBets }) {
   const [evM, setEvM] = useState7(null);
   const [forceSave, setForceSave] = useState7(false);
   useEffect5(() => {
@@ -7437,7 +7486,7 @@ function ResultForm({ m, allPlayers, clubs = [], tours = [], L: L2, onClose, bet
       setDelStep(0);
     }
   };
-  return <><div className="mh"><button className="back" onClick={onClose} aria-label="Retour">‹</button><div className="tn">{L2(A, m.game, 48)}<button className="tl" onClick={() => setClubFor(A0)}><span>{A}</span>{clubKnown(A, clubs) ? <CheckIc title="Club enregistré" /> : <span className="nl">!</span>}</button><button type="button" className="swp" onClick={() => setClubFor(A0)}>⇄ Remplacer</button></div><div className="big">{s.s1 == null ? <span style={{ color: "var(--dm)" }}>– : –</span> : <><span className={s.s1 > s.s2 ? "w" : "l"}>{s.s1}</span>:<span className={s.s2 > s.s1 ? "w" : "l"}>{s.s2}</span></>}<small>{m.tour ? m.tour + " · " : ""}{(/* @__PURE__ */ new Date(m.day + "T12:00:00")).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></div><div className="tn">{L2(B, m.game, 48)}<button className="tl" onClick={() => setClubFor(B0)}><span>{B}</span>{clubKnown(B, clubs) ? <CheckIc title="Club enregistré" /> : <span className="nl">!</span>}</button><button type="button" className="swp" onClick={() => setClubFor(B0)}>⇄ Remplacer</button></div></div>{missFor && <div role="dialog" aria-label="Attribuer" onClick={() => setMissFor(null)} style={{ position: "fixed", inset: 0, zIndex: 220, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "80px 12px" }}><div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 420, background: "#12161D", border: "1px solid #2A3240", borderRadius: 12, overflow: "hidden", fontFamily: "Inter,sans-serif" }}><div style={{ padding: "12px 14px", color: "#fff", fontWeight: 800, fontSize: 14 }}>Qui est {missFor.n} dans le collage ?</div>{(miss[missFor.i] || []).map((x, j) => <button
+  return <><div className="mh"><button className="back" onClick={onClose} aria-label="Retour">‹</button><div className="tn">{L2(A, m.game, 48)}<button className="tl" onClick={() => setClubFor(A0)}><span>{A}</span>{clubKnown(A, clubs2) ? <CheckIc title="Club enregistré" /> : <span className="nl">!</span>}</button><button type="button" className="swp" onClick={() => setClubFor(A0)}>⇄ Remplacer</button></div><div className="big">{s.s1 == null ? <span style={{ color: "var(--dm)" }}>– : –</span> : <><span className={s.s1 > s.s2 ? "w" : "l"}>{s.s1}</span>:<span className={s.s2 > s.s1 ? "w" : "l"}>{s.s2}</span></>}<small>{m.tour ? m.tour + " · " : ""}{(/* @__PURE__ */ new Date(m.day + "T12:00:00")).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></div><div className="tn">{L2(B, m.game, 48)}<button className="tl" onClick={() => setClubFor(B0)}><span>{B}</span>{clubKnown(B, clubs2) ? <CheckIc title="Club enregistré" /> : <span className="nl">!</span>}</button><button type="button" className="swp" onClick={() => setClubFor(B0)}>⇄ Remplacer</button></div></div>{missFor && <div role="dialog" aria-label="Attribuer" onClick={() => setMissFor(null)} style={{ position: "fixed", inset: 0, zIndex: 220, background: "rgba(0,0,0,.6)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "80px 12px" }}><div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 420, background: "#12161D", border: "1px solid #2A3240", borderRadius: 12, overflow: "hidden", fontFamily: "Inter,sans-serif" }}><div style={{ padding: "12px 14px", color: "#fff", fontWeight: 800, fontSize: 14 }}>Qui est {missFor.n} dans le collage ?</div>{(miss[missFor.i] || []).map((x, j) => <button
     key={j}
     onClick={async () => {
       const { i, k } = missFor;
@@ -7470,7 +7519,7 @@ function ResultForm({ m, allPlayers, clubs = [], tours = [], L: L2, onClose, bet
   })()}{clubFor && <ClubPick
     g={m.game}
     name={lnk[clubFor] || clubFor}
-    list={clubs}
+    list={clubs2}
     logo={(c) => L2(c, m.game, 22)}
     onClose={() => setClubFor(null)}
     top={<div style={{ padding: "0 12px 10px", display: "flex", flexDirection: "column", gap: 8 }}><label style={{ display: "flex", alignItems: "center", gap: 8, color: "#C9D1DB", fontSize: 13, cursor: "pointer" }}><input type="checkbox" checked={!!clubAlways} onChange={(e) => setClubAlways(e.target.checked)} />Toujours ({G}) : « {clubFor} » = ce club pour les prochains matchs</label>{(TEAM_LINK && TEAM_LINK[tlKey(m.game, clubFor)] || lnk[clubFor]) && <button type="button" onClick={async () => {
@@ -8267,6 +8316,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
     if (rosterTeam === team && setRosterTeam) setRosterTeam(name);
     showToast(name + " enregistré", "#22C55E");
     setClubEdit(null);
+    if (url && url !== clubEdit.logo) await logoPartout(name, game, url);
   };
   const [secOpen, setSecOpen] = useState8(() => {
     try {
@@ -8291,6 +8341,28 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
   const [teamSearchQ, setTeamSearchQ] = useState8("");
   const [teamSuggestions, setTeamSuggestions] = useState8([]);
   const openEdit = (p) => openPlayerEditor(p.name, p);
+  const logoPartout = async (nom, jeu, url) => {
+    if (!url || !setTeamLogos) return;
+    const L2 = autresLogos(nom, jeu, url, ASSETS.bruts, players, customClubs);
+    if (!L2.length) return;
+    if (!window.confirm("Mettre aussi ce logo sur " + L2.map((c) => c.nom + " (" + c.jeu + ")").join(", ") + " ?")) return;
+    setTeamLogos((prev) => {
+      const n = { ...prev };
+      L2.forEach((c) => {
+        n[c.nom + "__" + c.jeu] = url;
+      });
+      return n;
+    });
+    setPlayers((prev) => {
+      const n = { ...prev };
+      Object.keys(n).forEach((k) => {
+        if (L2.some((c) => c.nom === n[k].team && c.jeu === n[k].game)) n[k] = { ...n[k], team_logo_url: url };
+      });
+      return n;
+    });
+    for (const c of L2) await cloudDb("players?team=eq." + encodeURIComponent(c.nom) + "&game=eq." + encodeURIComponent(c.jeu), { method: "PATCH", body: { team_logo_url: url } }).catch(() => {
+    });
+  };
   const quickTeamLogo = async (team, game) => {
     try {
       showToast("Envoi du logo…", "#A78BFA");
@@ -8305,6 +8377,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
         return n;
       });
       showToast("Logo de " + team + " remplacé", "#22C55E");
+      await logoPartout(team, game, url);
     } catch (e) {
       showToast(e && e.message || "Collage impossible", "#EF4444");
     }
@@ -8467,6 +8540,7 @@ var RosterEditor = memo6(function RosterEditor2({ players, setPlayers, allPlayer
         return n;
       });
       showToast("Logo mis à jour ", "#22C55E");
+      await logoPartout(editTeam.team, editTeam.game, url);
       setEditTeam(null);
       setTeamLogoUrl("");
     } catch (e) {
@@ -9316,7 +9390,7 @@ function ClubsTab({ bets, allPlayers, teamLogos }) {
   const [game, setGame] = useState8("LoL");
   const [q, setQ] = useState8("");
   const [topN, setTopN] = useState8(5);
-  const clubs = useMemo5(() => {
+  const clubs2 = useMemo5(() => {
     const m = {};
     bets.forEach((b) => {
       if (b.game !== game) return;
@@ -9326,8 +9400,8 @@ function ClubsTab({ bets, allPlayers, teamLogos }) {
     });
     return Object.entries(m).map(([t, l]) => ({ team: t, ...psAgg(l) })).filter((x) => x.n >= 3);
   }, [bets, allPlayers, game]);
-  const best = [...clubs].sort((a, b) => b.profit - a.profit).filter((x) => x.profit > 0).slice(0, topN);
-  const worst = [...clubs].sort((a, b) => a.profit - b.profit).filter((x) => x.profit < 0).slice(0, topN);
+  const best = [...clubs2].sort((a, b) => b.profit - a.profit).filter((x) => x.profit > 0).slice(0, topN);
+  const worst = [...clubs2].sort((a, b) => a.profit - b.profit).filter((x) => x.profit < 0).slice(0, topN);
   const qn = q.trim().toLowerCase();
   const found = qn ? (() => {
     const m = {};
@@ -9354,7 +9428,7 @@ function ClubsTab({ bets, allPlayers, teamLogos }) {
       openClubSheet(c.team, g);
     }
   };
-  const mxP = Math.max(1, ...clubs.map((c) => Math.abs(c.profit)));
+  const mxP = Math.max(1, ...clubs2.map((c) => Math.abs(c.profit)));
   const Row = ({ c, i }) => {
     const g = c.game || game;
     const lg = clubLogo(c.team, g, teamLogos, allPlayers);
@@ -9372,14 +9446,14 @@ function ClubsTab({ bets, allPlayers, teamLogos }) {
     const w = Math.round(c.n * c.wr / 100);
     return <button onClick={() => open(c)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "16px", marginBottom: 12, borderRadius: 18, border: "1px solid rgba(251,191,36,.35)", background: "#111827", cursor: "pointer", textAlign: "left", fontFamily: "Inter,sans-serif" }}><span style={{ width: 62, height: 62, borderRadius: 16, background: "rgba(255,255,255,.95)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{lg ? <img src={lg} alt="" style={{ width: 50, height: 50, objectFit: "contain" }} /> : <b style={{ color: "#0b1220" }}>{c.team.slice(0, 3).toUpperCase()}</b>}</span><span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 10.5, fontWeight: 800, letterSpacing: 1, color: "#fde68a" }}>🏆 CLUB LE PLUS RENTABLE · {game}</span><span style={{ display: "block", fontSize: 20, fontWeight: 900, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.team}</span><span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#cbd5e1", marginTop: 2 }}>{L2 && <LeagueLogo league={L2} size={14} />}{L2 ? L2 + " · " : ""}{w}-{c.n - w} · {c.wr.toFixed(0)}%</span></span><span style={{ textAlign: "right" }}><span style={{ display: "block", fontSize: 22, fontWeight: 900, color: pcol(c.profit) }}>{money$(c.profit)}</span><span style={{ fontSize: 11.5, color: "#cbd5e1" }}>ROI {(c.roi >= 0 ? "+" : "") + c.roi.toFixed(1)}%</span></span></button>;
   };
-  const Box = ({ title, list, col }) => <div style={{ background: "#111827", border: "1px solid #1F2937", borderRadius: 14, marginBottom: 12, overflow: "hidden" }}><div style={{ padding: "11px 14px", fontSize: 12, fontWeight: 800, letterSpacing: 0, textTransform: "none", color: col, borderBottom: "1px solid rgba(255,255,255,.05)" }}>{title}</div>{list.length ? list.map((c, i) => <Row key={c.team + (c.game || "")} c={c} i={i} />) : <div style={{ padding: 14, fontSize: 13, color: "#6b7280" }}>{/trouv/i.test(String(title)) ? "Aucun club trouvé" : !clubs.length ? "Pas assez de paris (min. 3 par club)" : /pire/i.test(String(title)) ? "Aucun club en perte" : "Aucun club en profit"}</div>}</div>;
+  const Box = ({ title, list, col }) => <div style={{ background: "#111827", border: "1px solid #1F2937", borderRadius: 14, marginBottom: 12, overflow: "hidden" }}><div style={{ padding: "11px 14px", fontSize: 12, fontWeight: 800, letterSpacing: 0, textTransform: "none", color: col, borderBottom: "1px solid rgba(255,255,255,.05)" }}>{title}</div>{list.length ? list.map((c, i) => <Row key={c.team + (c.game || "")} c={c} i={i} />) : <div style={{ padding: 14, fontSize: 13, color: "#6b7280" }}>{/trouv/i.test(String(title)) ? "Aucun club trouvé" : !clubs2.length ? "Pas assez de paris (min. 3 par club)" : /pire/i.test(String(title)) ? "Aucun club en perte" : "Aucun club en profit"}</div>}</div>;
   return <div><div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 6, marginBottom: 14 }}>{["LoL", "CS2", "Valorant", "Dota2"].map((g) => {
     const on = g === game;
     const a = (GAME_CFG[g] || {}).accent || "#A78BFA";
     return <button key={g} onClick={() => setGame(g)} style={{ padding: "9px 4px", borderRadius: 11, border: "1.5px solid " + (on ? a : "rgba(255,255,255,.08)"), background: on ? a + "1f" : "transparent", color: on ? a : "#9ca3af", fontSize: 12, fontWeight: 700, cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, fontFamily: "Inter,sans-serif" }}><GameLogo game={g} size={20} />{g}</button>;
   })}</div><div style={{ display: "flex", gap: 6, marginBottom: 12 }}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un club (tous les jeux)…" style={{ flex: 1, minWidth: 0, height: 40, borderRadius: 11, border: "1px solid rgba(255,255,255,.1)", padding: "0 12px", color: "#eef1f7", fontSize: 14, outline: "none" }} />{q && <button onClick={() => setQ("")} style={{ width: 40, height: 40, borderRadius: 11, border: "1px solid rgba(255,255,255,.1)", background: "transparent", color: "#9ca3af", cursor: "pointer" }}>✕</button>}</div>{found ? <Box title={found.length + " club(s) trouvé(s)"} list={found} col="#a78bfa" /> : <><div style={{ display: "flex", gap: 6, marginBottom: 12 }}>{[5, 10, 25, 50].map((n) => <button key={n} onClick={() => setTopN(n)} style={{ flex: 1, height: 34, borderRadius: 10, border: "1.5px solid " + (topN === n ? "#a78bfa" : "rgba(255,255,255,.08)"), background: topN === n ? "rgba(124,58,237,.15)" : "transparent", color: topN === n ? "#c4b5fd" : "#9ca3af", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>Top {n}</button>)}</div>{(() => {
-    const tp = clubs.reduce((t, c) => t + c.profit, 0), tn = clubs.reduce((t, c) => t + c.n, 0);
-    return <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, marginBottom: 12 }}>{[["CLUBS", clubs.length, null], ["PARIS", tn, null], ["PROFIT", money$(tp), pcol(tp)]].map(([l, v, c]) => <div key={l} style={{ background: "#111827", border: "1px solid #1F2937", borderRadius: 13, padding: "10px 6px", textAlign: "center" }}><div style={{ fontSize: 10.5, fontWeight: 800, color: "#9ca3af", letterSpacing: ".6px" }}>{l}</div><div style={{ fontSize: 17, fontWeight: 900, color: c || "#eef1f7", marginTop: 2 }}>{v}</div></div>)}</div>;
+    const tp = clubs2.reduce((t, c) => t + c.profit, 0), tn = clubs2.reduce((t, c) => t + c.n, 0);
+    return <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, marginBottom: 12 }}>{[["CLUBS", clubs2.length, null], ["PARIS", tn, null], ["PROFIT", money$(tp), pcol(tp)]].map(([l, v, c]) => <div key={l} style={{ background: "#111827", border: "1px solid #1F2937", borderRadius: 13, padding: "10px 6px", textAlign: "center" }}><div style={{ fontSize: 10.5, fontWeight: 800, color: "#9ca3af", letterSpacing: ".6px" }}>{l}</div><div style={{ fontSize: 17, fontWeight: 900, color: c || "#eef1f7", marginTop: 2 }}>{v}</div></div>)}</div>;
   })()}<Box title={"Top " + topN + " meilleurs clubs"} list={best} col="#22C55E" /><Box title={"Top " + topN + " pires clubs"} list={worst} col="#EF4444" /></>}</div>;
 }
 function ClubBetPicker({ pick, setPick, onClose }) {
@@ -9466,7 +9540,7 @@ function TourSheet({ name, game, bets, allPlayers, teamLogos, onClose }) {
     return m ? m[1] + " " + (/head/i.test(m[2]) ? "Headshots" : "Kills") : null;
   };
   const players = grp((b) => b.player ? capName(nomPari(b)) : null).sort((a, b) => b.profit - a.profit);
-  const clubs = grp((b) => clubOfBet(b, allPlayers)).sort((a, b) => b.profit - a.profit);
+  const clubs2 = grp((b) => clubOfBet(b, allPlayers)).sort((a, b) => b.profit - a.profit);
   const maps = grp((b) => b.mapTag || "Sans map").sort((a, b) => a.k.localeCompare(b.k));
   const kl = grp((b) => {
     const k = lineK(b);
@@ -9499,7 +9573,7 @@ function TourSheet({ name, game, bets, allPlayers, teamLogos, onClose }) {
   return <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 455, background: "rgba(0,0,0,.75)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", overflowY: "auto" }}><div onClick={(e) => e.stopPropagation()} style={{ maxWidth: 760, margin: "0 auto", minHeight: "100%", background: "#0B1220", paddingBottom: 40 }}><div style={{ position: "relative", overflow: "hidden", containerType: "inline-size", background: "radial-gradient(120% 150% at 88% 30%," + col + "55 0%,rgba(11,18,32,0) 58%),linear-gradient(180deg,#0d1830 0%,#09101f 100%)", borderBottom: "3px solid " + col }}><div style={{ position: "absolute", left: "2%", top: "50%", transform: "translateY(-50%)", fontSize: "min(150px, calc(96cqw / " + (Math.max(4, name.length) * 0.66).toFixed(2) + "))", fontWeight: 900, letterSpacing: -2, whiteSpace: "nowrap", color: "transparent", WebkitTextStroke: "1.5px " + col + "66", pointerEvents: "none", textTransform: "none", lineHeight: 1 }}>{name}</div><button onClick={onClose} aria-label="Fermer" style={{ position: "absolute", top: 12, left: 12, zIndex: 3, width: 36, height: 36, borderRadius: 18, border: "none", background: "rgba(0,0,0,.4)", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Ic n="x" s={16} w={2.6} /></button><div style={{ position: "relative", zIndex: 2, display: "flex", alignItems: "center", gap: 16, padding: "64px 18px 24px", minHeight: 190 }}>{logo ? <img src={logo} alt={name} style={{ width: "clamp(76px,20vw,112px)", height: "clamp(76px,20vw,112px)", objectFit: "contain", flexShrink: 0, filter: "drop-shadow(0 6px 18px rgba(0,0,0,.5))" }} /> : <div style={{ width: 90, height: 90, borderRadius: 22, background: "rgba(251,191,36,.12)", border: "1px solid rgba(251,191,36,.3)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fbbf24", flexShrink: 0 }}><Ic n="trophy" s={40} /></div>}<div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: "clamp(24px,7vw,38px)", fontWeight: 900, color: "#fff", letterSpacing: -1, lineHeight: 1.05 }}>{name}</div><div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 10, flexWrap: "wrap", fontSize: 14, color: "#cbd5e1", fontWeight: 600 }}><GameLogo game={game} size={18} /><span style={{ color: acc }}>{game}</span><span style={{ color: "#5b6478" }}>•</span><span>{tot.won} - {tot.lost}</span>{pending > 0 && <><span style={{ color: "#5b6478" }}>•</span><span>{pending} en cours</span></>}</div></div>{tot.n > 0 && <div style={{ alignSelf: "flex-end", fontSize: "clamp(26px,7vw,42px)", fontWeight: 900, letterSpacing: -1, color: pcol(tot.profit), textShadow: "0 2px 14px rgba(0,0,0,.6)" }}>{money$(tot.profit)}</div>}</div></div><div style={{ padding: "14px 14px 0" }}><div style={{ display: "flex", gap: 8, marginBottom: 16 }}><Stat l="Paris" v={tot.n} /><Stat l="Réussite" v={tot.wr.toFixed(0) + "%"} /><Stat l="ROI" v={(tot.roi >= 0 ? "+" : "") + tot.roi.toFixed(1) + "%"} c={pcol(tot.roi)} /><Stat l="Cote moy." v={tot.odds ? tot.odds.toFixed(2) : "—"} /></div><Pair title="Over / Under" a={mine.filter((b) => b.overUnder === "Over")} b={mine.filter((b) => b.overUnder === "Under")} la="Over" lb="Under" ca="#22C55E" cb="#60A5FA" /><Pair title="Live / Pas live" a={mine.filter((b) => b.isLive)} b={mine.filter((b) => !b.isLive)} la="Live" lb="Pas live" ca="#EF4444" cb="#cbd5e1" />{(game === "CS2" || game === "Valorant") && <Pair title="Headshots / Kills" a={mine.filter(isHS)} b={mine.filter((b) => !isHS(b))} la="Headshots" lb="Kills" ca="#F472B6" cb="#A78BFA" />}<List title="Joueurs" rows={players} onPick={(nm) => {
     onClose();
     openPlayerSheet(nm);
-  }} logoOf={playerLogo} /><List title="Clubs" rows={clubs} onPick={(t) => {
+  }} logoOf={playerLogo} /><List title="Clubs" rows={clubs2} onPick={(t) => {
     onClose();
     openClubSheet(t, game);
   }} logoOf={(t) => clubLogo(t, game, teamLogos, allPlayers)} limit={6} /><List title="Maps" rows={maps} /><List title="Lignes Kills" rows={kl} limit={10} /><List title="Lignes Headshots" rows={hl} limit={10} />{mine.length === 0 && <div style={{ padding: 24, textAlign: "center", color: "#6b7280" }}>Aucun pari sur ce tournoi.</div>}</div></div></div>;
@@ -10901,12 +10975,12 @@ function CleanupPanel({ bets, setBets, allPlayers, tourneyCal = [], showToast, o
 }
 var _box = { background: "#111827", border: "1px solid rgba(255,255,255,.08)", borderRadius: 16, padding: 14, marginBottom: 12 };
 var _inp = { width: "100%", height: 42, borderRadius: 11, border: "1px solid #1F2937", background: "#0b1120", color: "#fff", padding: "0 12px", fontSize: 16, fontFamily: "Inter,sans-serif", boxSizing: "border-box" };
-function ClubFind({ clubs, value, onPick, exclude, label }) {
+function ClubFind({ clubs: clubs2, value, onPick, exclude, label }) {
   const [q, setQ] = useState11("");
   const L2 = useMemo8(() => {
     const n = cutNorm(q);
-    return clubs.filter((c) => !exclude || c.game !== exclude).filter((c) => !n || cutNorm(c.name).includes(n)).slice(0, 30);
-  }, [clubs, q, exclude]);
+    return clubs2.filter((c) => !exclude || c.game !== exclude).filter((c) => !n || cutNorm(c.name).includes(n)).slice(0, 30);
+  }, [clubs2, q, exclude]);
   if (value) return <button onClick={() => onPick(null)} style={{ ..._inp, display: "flex", alignItems: "center", gap: 8, cursor: "pointer", textAlign: "left" }}>{teamLogoOf(value.name, value.game) && <img src={teamLogoOf(value.name, value.game)} alt="" style={{ width: 20, height: 20, objectFit: "contain" }} />}<b style={{ flex: 1 }}>{value.name}</b><span style={{ fontSize: 11, color: "#9ca3af" }}>{value.game} ✕</span></button>;
   return <div><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} aria-label={label} style={_inp} />{q && <div style={{ maxHeight: 220, overflowY: "auto", marginTop: 6, borderRadius: 11, border: "1px solid #1F2937" }}>{L2.length ? L2.map((c) => <button key={c.game + c.name} onClick={() => {
     onPick(c);
@@ -10922,7 +10996,7 @@ function useSiteClubs() {
   return [c, setC];
 }
 function ClubLinks({ showToast }) {
-  const [clubs, setClubs] = useSiteClubs();
+  const [clubs2, setClubs] = useSiteClubs();
   const [A, setA] = useState11(null);
   const [B, setB] = useState11(null);
   const [, force] = useState11(0);
@@ -10950,11 +11024,11 @@ function ClubLinks({ showToast }) {
     await saveClubAlias(n);
     force((x) => x + 1);
   };
-  return <div style={_box}><ClubFind clubs={clubs} value={A} onPick={setA} label="Club qui garde son logo" /><div style={{ height: 8 }} /><ClubFind clubs={clubs} value={B} onPick={setB} exclude={A && A.game} label="Même club, autre jeu" /><button disabled={!A || !B} onClick={link} style={{ width: "100%", height: 46, marginTop: 10, borderRadius: 12, border: "none", background: A && B ? "linear-gradient(135deg,#7c3aed,#6366f1)" : "#1f2937", color: "#fff", fontWeight: 800, fontSize: 14.5, cursor: A && B ? "pointer" : "default" }}>Lier les clubs</button>{links.length > 0 && <div style={{ marginTop: 12 }}>{links.map(([k, v]) => <div key={k} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderTop: "1px solid #1F2937", fontSize: 13.5, color: "#e5e7eb" }}>{teamLogoOf(v.t, v.g) && <img src={teamLogoOf(v.t, v.g)} alt="" style={{ width: 18, height: 18, objectFit: "contain" }} />}<span style={{ flex: 1 }}><b>{v.t}</b> <span style={{ color: "#9ca3af" }}>{v.g}</span> ↔ <b>{v.n || k.split(":")[1]}</b> <span style={{ color: "#9ca3af" }}>{k.split(":")[0]}</span></span><button onClick={() => unlink(k)} aria-label="Délier" style={{ height: 30, padding: "0 10px", borderRadius: 8, border: "1px solid #374151", background: "transparent", color: "#fca5a5", fontSize: 12, cursor: "pointer" }}>Délier</button></div>)}</div>}</div>;
+  return <div style={_box}><ClubFind clubs={clubs2} value={A} onPick={setA} label="Club qui garde son logo" /><div style={{ height: 8 }} /><ClubFind clubs={clubs2} value={B} onPick={setB} exclude={A && A.game} label="Même club, autre jeu" /><button disabled={!A || !B} onClick={link} style={{ width: "100%", height: 46, marginTop: 10, borderRadius: 12, border: "none", background: A && B ? "linear-gradient(135deg,#7c3aed,#6366f1)" : "#1f2937", color: "#fff", fontWeight: 800, fontSize: 14.5, cursor: A && B ? "pointer" : "default" }}>Lier les clubs</button>{links.length > 0 && <div style={{ marginTop: 12 }}>{links.map(([k, v]) => <div key={k} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderTop: "1px solid #1F2937", fontSize: 13.5, color: "#e5e7eb" }}>{teamLogoOf(v.t, v.g) && <img src={teamLogoOf(v.t, v.g)} alt="" style={{ width: 18, height: 18, objectFit: "contain" }} />}<span style={{ flex: 1 }}><b>{v.t}</b> <span style={{ color: "#9ca3af" }}>{v.g}</span> ↔ <b>{v.n || k.split(":")[1]}</b> <span style={{ color: "#9ca3af" }}>{k.split(":")[0]}</span></span><button onClick={() => unlink(k)} aria-label="Délier" style={{ height: 30, padding: "0 10px", borderRadius: 8, border: "1px solid #374151", background: "transparent", color: "#fca5a5", fontSize: 12, cursor: "pointer" }}>Délier</button></div>)}</div>}</div>;
 }
 function BotUnmatched({ allPlayers, teamLogos, showToast }) {
   const [tab, setTab] = useState11("j");
-  const [clubs] = useSiteClubs();
+  const [clubs2] = useSiteClubs();
   const [raw, setRaw] = useState11(null);
   const [sel, setSel] = useState11(null);
   const [tgt, setTgt] = useState11(null);
@@ -11031,7 +11105,7 @@ function BotUnmatched({ allPlayers, teamLogos, showToast }) {
     return <div key={k} style={{ borderTop: "1px solid #1F2937" }}><button onClick={() => {
       setSel(on ? null : c);
       setTgt(null);
-    }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "10px 2px", background: "transparent", border: "none", color: "#e5e7eb", cursor: "pointer", fontSize: 14, textAlign: "left" }}><span style={{ width: 16, height: 16, borderRadius: "50%", background: "#E0533F", color: "#fff", font: "900 11px Inter,sans-serif", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>!</span><b style={{ flex: 1 }}>{c.name}</b><span style={{ fontSize: 11, color: "#9ca3af" }}>{c.game} · {[...c.src].join(" + ")}</span></button>{on && <div style={{ padding: "0 0 12px" }}><ClubFind clubs={[...new Map([...clubs.filter((x) => x.game === c.game), ...(c.opts || []).map((n) => ({ name: n, game: c.game }))].map((x) => [teamKey(x.name), x])).values()]} value={tgt} onPick={setTgt} label={"Même club chez " + ([...c.src][0] === "Betby" ? "PrizePicks" : "Betby") + " (" + c.game + ")"} /><button disabled={!tgt} onClick={link} style={{ width: "100%", height: 42, marginTop: 8, borderRadius: 11, border: "none", background: tgt ? "#22C55E" : "#1f2937", color: tgt ? "#05210f" : "#6b7280", fontWeight: 900, fontSize: 14, cursor: tgt ? "pointer" : "default" }}>Lier</button></div>}</div>;
+    }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "10px 2px", background: "transparent", border: "none", color: "#e5e7eb", cursor: "pointer", fontSize: 14, textAlign: "left" }}><span style={{ width: 16, height: 16, borderRadius: "50%", background: "#E0533F", color: "#fff", font: "900 11px Inter,sans-serif", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>!</span><b style={{ flex: 1 }}>{c.name}</b><span style={{ fontSize: 11, color: "#9ca3af" }}>{c.game} · {[...c.src].join(" + ")}</span></button>{on && <div style={{ padding: "0 0 12px" }}><ClubFind clubs={[...new Map([...clubs2.filter((x) => x.game === c.game), ...(c.opts || []).map((n) => ({ name: n, game: c.game }))].map((x) => [teamKey(x.name), x])).values()]} value={tgt} onPick={setTgt} label={"Même club chez " + ([...c.src][0] === "Betby" ? "PrizePicks" : "Betby") + " (" + c.game + ")"} /><button disabled={!tgt} onClick={link} style={{ width: "100%", height: 42, marginTop: 8, borderRadius: 11, border: "none", background: tgt ? "#22C55E" : "#1f2937", color: tgt ? "#05210f" : "#6b7280", fontWeight: 900, fontSize: 14, cursor: tgt ? "pointer" : "default" }}>Lier</button></div>}</div>;
   }))}</div>;
 }
 function AliasManager({ allPlayers = {}, teamLogos = {} }) {
@@ -11961,7 +12035,7 @@ function PlayerEditSheet({ p, name, game: game0, teamLogo, photo, onClose, onSav
   const [clubOpen, setClubOpen] = useState13(false);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const roles = ROLES_BY_GAME[f.game] || [];
-  const clubs = useMemo10(() => {
+  const clubs2 = useMemo10(() => {
     const m = {};
     Object.values(allPlayers).forEach((x) => {
       if (x && x.team && x.game === f.game) {
@@ -11985,7 +12059,7 @@ function PlayerEditSheet({ p, name, game: game0, teamLogo, photo, onClose, onSav
     });
     return Object.values(m).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
   }, [allPlayers, teamLogos, f.game]);
-  const shownClubs = clubs.filter((c) => !clubQ || c.name.toLowerCase().includes(clubQ.toLowerCase())).slice(0, 40);
+  const shownClubs = clubs2.filter((c) => !clubQ || c.name.toLowerCase().includes(clubQ.toLowerCase())).slice(0, 40);
   const pickClub = (c) => {
     setF((x) => ({ ...x, team: c.name, logo: c.logo || "", league: c.name !== x.team ? c.league || "" : x.league || c.league || "" }));
     setClubOpen(false);
@@ -12169,7 +12243,7 @@ function PlayerEditSheet({ p, name, game: game0, teamLogo, photo, onClose, onSav
     setF((x) => ({ ...x, team: "", logo: "" }));
     setClubOpen(false);
   }} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", border: "none", borderBottom: "1px solid rgba(255,255,255,.05)", background: "transparent", color: "#fbbf24", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "Inter,sans-serif", textAlign: "left" }}><Ic n="ban" s={18} c="#fbbf24" />Agent libre (sans club)
-          </button>{clubQ.trim() && !clubs.some((c) => c.name.toLowerCase() === clubQ.trim().toLowerCase()) && <button type="button" onClick={() => pickClub({ name: clubQ.trim(), logo: "", league: "" })} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", border: "none", borderBottom: "1px solid rgba(255,255,255,.05)", background: "rgba(124,58,237,.08)", color: "#c4b5fd", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "Inter,sans-serif", textAlign: "left" }}><Ic n="plus" s={18} c="#c4b5fd" />Nouveau club « {clubQ.trim()} »
+          </button>{clubQ.trim() && !clubs2.some((c) => c.name.toLowerCase() === clubQ.trim().toLowerCase()) && <button type="button" onClick={() => pickClub({ name: clubQ.trim(), logo: "", league: "" })} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", border: "none", borderBottom: "1px solid rgba(255,255,255,.05)", background: "rgba(124,58,237,.08)", color: "#c4b5fd", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "Inter,sans-serif", textAlign: "left" }}><Ic n="plus" s={18} c="#c4b5fd" />Nouveau club « {clubQ.trim()} »
            </button>}{shownClubs.map((c) => {
     const on = c.name === f.team;
     return <button type="button" key={c.name} onClick={() => pickClub(c)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "9px 12px", border: "none", borderBottom: "1px solid rgba(255,255,255,.05)", background: on ? "rgba(124,58,237,.12)" : "transparent", color: "#e5e7eb", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "Inter,sans-serif", textAlign: "left" }}>{c.logo ? <img src={c.logo} alt="" style={{ width: 24, height: 24, objectFit: "contain" }} /> : <span style={{ width: 24, height: 24, borderRadius: 6, background: "rgba(255,255,255,.05)" }} />}<span style={{ flex: 1 }}>{c.name}</span><span style={{ fontSize: 11, color: "#6b7489" }}>{c.league ? c.league + " · " : ""}{c.n} joueur(s)</span>{on && <Ic n="check" s={14} c="#a78bfa" />}</button>;
@@ -16003,13 +16077,15 @@ function AppMain() {
   definir__CUSTOM_CLUBS(customClubs);
   const [mediaStore, setMediaStore] = useState15({});
   const mediaLoadedRef = useRef9(false);
-  const [teamLogos, setTeamLogos] = useState15(() => {
+  const [logosBruts, setTeamLogos] = useState15(() => {
     try {
       return JSON.parse(localStorage.getItem("v7_team_logos") || "{}");
     } catch (e) {
       return {};
     }
   });
+  const teamLogos = useMemo12(() => partagerLogos(logosBruts, players, customClubs), [logosBruts, players, customClubs]);
+  ASSETS.bruts = logosBruts;
   const addClubLogo = form.autoInfo ? teamLogos[(form.autoInfo.team || "") + "__" + (form.autoInfo.game || "")] || form.autoInfo.team_logo_url || null : null;
   const addClubCol = useLogoColor(addClubLogo, null);
   const addBorder = "rgba(139,92,246,.2)";
@@ -16592,11 +16668,11 @@ function AppMain() {
   useEffect12(() => {
     if (!hydratedRef.current) return;
     const t = setTimeout(() => {
-      idbSet("live", { at: Date.now(), players, teamLogos, customClubs }).catch(() => {
+      idbSet("live", { at: Date.now(), players, teamLogos: logosBruts, customClubs }).catch(() => {
       });
     }, 1200);
     return () => clearTimeout(t);
-  }, [players, teamLogos, customClubs]);
+  }, [players, logosBruts, customClubs]);
   const [syncErr, setSyncErr] = useState15("");
   const [liveState, setLiveState] = useState15("…");
   const [diag, setDiag] = useState15(null);
@@ -16759,7 +16835,7 @@ function AppMain() {
     }
     if (m.customClubs && typeof m.customClubs === "object") setCustomClubs(m.customClubs);
   };
-  const teamPayload = () => teamLogos;
+  const teamPayload = () => logosBruts;
   const writers = {
     bookmakers: async (rows, prev) => {
       const pm = new Map((prev || []).map((r) => [r.name, JSON.stringify(r)]));
@@ -16801,7 +16877,7 @@ function AppMain() {
     tournaments: [savedTourneys, activeTourneys, tourneyCal],
     settings: [bankroll, manualTier, quickUnits, stickyBK, form.bookmaker, lockedStatus, ppData, taxDeposits, adjustments, bkrolls, bkFlows],
     media: [mediaStore, customClubs],
-    teams: [teamLogos]
+    teams: [logosBruts]
   };
   const builders = { bookmakers: bkPayload, tournaments: tourPayload, settings: setPayload, media: mediaPayload, teams: teamPayload };
   const buildersRef = useRef9(builders);
@@ -18478,9 +18554,9 @@ function AppMain() {
       if (!h[g][league][team]) h[g][league][team] = [];
       h[g][league][team].push(p);
     });
-    Object.entries(customClubs || {}).forEach(([game, clubs]) => {
+    Object.entries(customClubs || {}).forEach(([game, clubs2]) => {
       if (!h[game]) h[game] = {};
-      clubs.forEach((cl) => {
+      clubs2.forEach((cl) => {
         const league = cl.league || "(Sans ligue)";
         if (!h[game][league]) h[game][league] = {};
         if (!h[game][league][cl.name]) h[game][league][cl.name] = [];
